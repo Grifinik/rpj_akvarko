@@ -3,17 +3,19 @@ import math
 import os
 import sqlite3
 import sys
+import time
+import traceback
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
-from PyQt6.QtCore import QDateTime, QRect, Qt
+from PyQt6.QtCore import QDateTime, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
-    QApplication, QCheckBox, QDateTimeEdit, QDialog, QDialogButtonBox, QDoubleSpinBox,
+    QApplication, QCheckBox, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
     QMainWindow, QMessageBox, QPushButton, QSizePolicy, QStackedWidget, QTableWidget,
-    QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
+    QTableWidgetItem, QTextEdit, QToolTip, QVBoxLayout, QWidget,
 )
 
 try:  # kamera je voliteľná; bez QtMultimedia funguje zvyšok aplikácie
@@ -22,9 +24,22 @@ try:  # kamera je voliteľná; bez QtMultimedia funguje zvyšok aplikácie
 except ImportError:
     CAMERA_OK = False
 
-# Z .exe (PyInstaller) sa DB ukladá vedľa .exe, inak by sa strácala v dočasnom priečinku.
-BASE_DIR = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
-DB_NAME = os.path.join(BASE_DIR, "aquarium.db")
+
+def data_dir():
+    """Priečinok pre databázu a log: vedľa appky (z .exe vedľa .exe, nie do dočasného priečinka PyInstalleru).
+    Ak sa tam nedá zapisovať (napr. Program Files), použije sa priečinok AquaControl v domovskom priečinku."""
+    base = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+    if os.access(base, os.W_OK):
+        return base
+    fallback = os.path.join(os.path.expanduser("~"), "AquaControl")
+    os.makedirs(fallback, exist_ok=True)
+    return fallback
+
+
+DATA_DIR = data_dir()
+DB_NAME = os.path.join(DATA_DIR, "aquarium.db")
+DATE_FMT = "%Y-%m-%d %H:%M:%S"     # formát dátumu v databáze (Python)
+QT_DATE_FMT = "yyyy-MM-dd HH:mm:ss"  # ten istý formát pre Qt
 
 
 class Param(NamedTuple):
@@ -62,10 +77,12 @@ PARAMS = [
     Param("ph", "pH", "", 6.8, 8.5, 8.5, 8.5, 14, "", ""),
     Param("cl2", "Cl₂", "mg/l", 0, 0.8, 0.8, 0.8, 250, "Použi AquaSafe.", ""),
 ]
-COLS = ", ".join(p.key for p in PARAMS)
+KEYS = [p.key for p in PARAMS]
+COLS = ", ".join(KEYS)
+SET_COLS = ", ".join(f"{k} = ?" for k in KEYS)
 NAMES = {p.key: p.name for p in PARAMS}
-NAV = ["Domov", "Zadať merania", "Skenovať test", "História", "Nastavenia"]
-PAGE_HOME, PAGE_MANUAL, PAGE_SCAN, PAGE_HISTORY, PAGE_SETTINGS = range(5)
+NAV = ["Domov", "Zadať merania", "Skenovať test", "História", "Grafy", "Nastavenia"]
+PAGE_HOME, PAGE_MANUAL, PAGE_SCAN, PAGE_HISTORY, PAGE_CHARTS, PAGE_SETTINGS = range(6)
 
 # ----- Škála farieb testu Tetra Test 6in1 (hodnota, RGB políčka) -----
 # Farby sú odmerané z fotky farebnej škály na obale (po vyrovnaní bielej). Svetlé políčka (NO₃ 0 a 10,
@@ -93,7 +110,7 @@ DARK_STYLE = """
 QWidget { background-color: #121212; color: #E0E0E0; }
 QPushButton { background-color: #1E1E1E; border: 1px solid #444; padding: 8px; }
 QPushButton:hover { background-color: #333; }
-QLineEdit, QTextEdit, QDoubleSpinBox, QDateTimeEdit, QTableWidget {
+QLineEdit, QTextEdit, QDoubleSpinBox, QDateTimeEdit, QComboBox, QTableWidget {
     background-color: #1E1E1E; color: white; border: 1px solid #555;
 }
 QGroupBox { border: 1px solid #444; margin-top: 10px; padding-top: 10px; }
@@ -109,6 +126,17 @@ def db(sql, args=(), fetch=False):
         return cur.fetchall() if fetch else None
 
 
+def db_many(sql, rows):
+    """Viac zápisov naraz v jednom pripojení."""
+    with closing(sqlite3.connect(DB_NAME)) as conn:
+        conn.executemany(sql, rows)
+        conn.commit()
+
+
+def has_measurements():
+    return bool(db("SELECT 1 FROM measurements LIMIT 1", fetch=True))
+
+
 def init_db():
     db("""CREATE TABLE IF NOT EXISTS measurements (
         id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT,
@@ -119,23 +147,20 @@ def init_db():
     for col in ("note_value", "warn_value"):  # databáza zo staršej verzie nemá stupne „zvýšené“
         if col not in [r[1] for r in db("PRAGMA table_info(limits)", fetch=True)]:
             db(f"ALTER TABLE limits ADD COLUMN {col} REAL")
-    for p in PARAMS:
-        db("INSERT OR IGNORE INTO limits (key, min_value, max_value, note_value, warn_value) VALUES (?, ?, ?, ?, ?)",
-           (p.key, p.lo, p.hi, p.note, p.warn))
+    db_many("INSERT OR IGNORE INTO limits (key, min_value, max_value, note_value, warn_value) VALUES (?, ?, ?, ?, ?)",
+            [(p.key, p.lo, p.hi, p.note, p.warn) for p in PARAMS])
+    limits = get_limits()
     if get_setting("limits_v") != "2":
         # hranice zo starej verzie: horná hranica bola „najviac povolené“, teraz je „od tejto hodnoty je zle“;
         # nezmyselné dvojice (horná nie je nad dolnou, napr. Cl₂ 0 - 0) sa vrátia na predvolené
-        for p in PARAMS:
-            lim = get_limits()[p.key]
-            if lim.hi <= lim.lo:
-                db("UPDATE limits SET min_value = ?, max_value = ?, note_value = ?, warn_value = ? WHERE key = ?",
-                   (p.lo, p.hi, p.note, p.warn, p.key))
+        db_many("UPDATE limits SET min_value = ?, max_value = ?, note_value = ?, warn_value = ? WHERE key = ?",
+                [(p.lo, p.hi, p.note, p.warn, p.key) for p in PARAMS if limits[p.key].hi <= limits[p.key].lo])
         set_setting("limits_v", "2")
-    for p in PARAMS:  # stupne pre riadky, ktoré ich ešte nemajú: predvolené, nie však nad vlastnou hornou hranicou
-        lim = get_limits()[p.key]
-        if lim.note is None or lim.warn is None:
-            warn = min(p.warn, lim.hi)
-            db("UPDATE limits SET note_value = ?, warn_value = ? WHERE key = ?", (min(p.note, warn), warn, p.key))
+        limits = get_limits()
+    # stupne pre riadky, ktoré ich ešte nemajú: predvolené, nie však nad vlastnou hornou hranicou
+    db_many("UPDATE limits SET note_value = ?, warn_value = ? WHERE key = ?",
+            [(min(p.note, min(p.warn, limits[p.key].hi)), min(p.warn, limits[p.key].hi), p.key)
+             for p in PARAMS if limits[p.key].note is None or limits[p.key].warn is None])
 
 
 def get_limits():
@@ -172,6 +197,8 @@ def check(values, limits):
     found = []
     for p in PARAMS:
         lim, v = limits[p.key], values[p.key]
+        if v is None:  # chýbajúca hodnota (napr. staršie alebo ručne upravené dáta) sa nevyhodnocuje
+            continue
         lv = level(v, lim)
         shown = f"{v:g} {p.unit}".strip()
         if lv == "bad" and v < lim.lo:
@@ -185,9 +212,27 @@ def check(values, limits):
     return sorted(found, key=lambda f: LEVEL_ORDER[f.level])
 
 
+def fmt(value):
+    return "-" if value is None else f"{value:g}"
+
+
+def handle_exception(exc_type, exc, tb):
+    """Neočakávaná chyba: zapíše sa do aquacontroll.log a zobrazí sa okno namiesto pádu aplikácie."""
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc, tb)
+        return
+    log = os.path.join(DATA_DIR, "aquacontroll.log")
+    try:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():{DATE_FMT}}\n" + "".join(traceback.format_exception(exc_type, exc, tb)) + "\n")
+    except OSError:
+        pass
+    QMessageBox.critical(None, "Chyba", f"Nastala neočakávaná chyba:\n{exc}\n\nPodrobnosti sú v súbore {log}.")
+
+
 def days_ago(date_text):
     try:
-        days = (datetime.now().date() - datetime.strptime(date_text, "%Y-%m-%d %H:%M:%S").date()).days
+        days = (datetime.now().date() - datetime.strptime(date_text, DATE_FMT).date()).days
     except ValueError:
         return ""
     return "dnes" if days == 0 else "včera" if days == 1 else f"pred {days} dňami" if days > 1 else ""
@@ -371,12 +416,176 @@ class ScanResultDialog(QDialog):
         return {key: sb.value() for key, sb in self.spins.items()}
 
 
+def nice_ticks(low, high, count=6):
+    """Okrúhle hodnoty na osi (1, 2, 5 alebo 10 × mocnina desiatky) v rozsahu low až high."""
+    raw = (high - low) / count
+    magnitude = 10 ** math.floor(math.log10(raw))
+    step = next(m * magnitude for m in (1, 2, 5, 10) if m * magnitude >= raw)
+    first = math.ceil(low / step) * step
+    return [round(first + i * step, 10) for i in range(int((high - first) / step + 1e-9) + 1)]
+
+
+def confirm_out_of_range(parent, findings):
+    """Ak je niektorá hodnota „príliš nízka / vysoká“, opýta sa, či ju uložiť aj tak. True = pokračovať."""
+    bad = [f for f in findings if f.level == "bad"]
+    if not bad:
+        return True
+    text = "\n".join(f"• {f.text}" for f in bad)
+    answer = QMessageBox.warning(
+        parent, "Hodnota mimo rozsahu", f"{text}\n\nUložiť meranie aj tak?",
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+    return answer == QMessageBox.StandardButton.Yes
+
+
+class MeasurementForm(QWidget):
+    """Formulár merania (dátum a čas, hodnoty, poznámka) pre nové meranie aj pre úpravu."""
+
+    def __init__(self):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        form = QFormLayout()
+        self.date = QDateTimeEdit(QDateTime.currentDateTime())
+        self.date.setCalendarPopup(True)
+        self.date.setDisplayFormat("dd.MM.yyyy HH:mm")
+        form.addRow("Dátum a čas:", self.date)
+        self.inputs = {p.key: spin(p.top) for p in PARAMS}
+        for p in PARAMS:
+            form.addRow(f"{p.title}:", self.inputs[p.key])
+        layout.addLayout(form)
+        self.note = QTextEdit()
+        self.note.setPlaceholderText("Poznámka (voliteľné)")
+        layout.addWidget(self.note)
+
+    def values(self):
+        return {key: sb.value() for key, sb in self.inputs.items()}
+
+    def date_text(self):
+        return self.date.dateTime().toString(QT_DATE_FMT)
+
+    def set_measurement(self, date_text, values, note):
+        when = QDateTime.fromString(date_text, QT_DATE_FMT)
+        self.date.setDateTime(when if when.isValid() else QDateTime.currentDateTime())
+        for key, sb in self.inputs.items():
+            sb.setValue(values.get(key) or 0)
+        self.note.setPlainText(note or "")
+
+    def reset(self):
+        self.set_measurement("", {}, "")
+
+
+class EditDialog(QDialog):
+    """Úprava uloženého merania. Pri hodnote mimo hraníc sa pred uložením opýta rovnako ako pri novom meraní."""
+
+    def __init__(self, parent, record):
+        super().__init__(parent)
+        self.setWindowTitle("Upraviť meranie")
+        self.setMinimumWidth(420)
+        _, date, *values, note = record
+        layout = QVBoxLayout(self)
+        self.form = MeasurementForm()
+        self.form.set_measurement(date, dict(zip(KEYS, values)), note)
+        layout.addWidget(self.form)
+        buttons = QDialogButtonBox()
+        buttons.addButton("Uložiť zmeny", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.addButton("Zrušiť", QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def accept(self):
+        if confirm_out_of_range(self, check(self.form.values(), get_limits())):
+            super().accept()
+
+
+class LineChart(QWidget):
+    """Čiarový graf vykreslený cez QPainter (bez ďalších knižníc). Pozadie tvoria pásma podľa hraníc."""
+    ZONES = {"ok": (46, 125, 50, 45), "note": (255, 235, 59, 80), "warn": (255, 152, 0, 70), "bad": (211, 47, 47, 60)}
+    POINTS = {"ok": (46, 125, 50), "note": (251, 192, 45), "warn": (245, 124, 0), "bad": (198, 40, 40)}
+
+    def __init__(self):
+        super().__init__()
+        self.setMinimumSize(480, 260)
+        self.setMouseTracking(True)
+        self.points, self.limits, self.unit, self.dark = [], None, "", False
+        self.hits = []  # (poloha bodu, text do bubliny)
+
+    def set_data(self, points, limits, unit=""):
+        self.points, self.limits, self.unit = points, limits, unit
+        self.update()
+
+    def y_range(self):
+        values = [v for _, v in self.points]
+        low, high = min(values), max(values)
+        pad = (high - low) * 0.15 or max(abs(high) * 0.1, 1)
+        return (0 if low >= 0 and low - pad < 0 else low - pad), high + pad  # hodnoty nikdy nie sú záporné
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.fillRect(self.rect(), QColor("#1e1e1e" if self.dark else "white"))
+        text = QColor("#e0e0e0" if self.dark else "#222222")
+        grid = QColor("#555555" if self.dark else "#d0d0d0")
+        self.hits = []
+        painter.setPen(text)
+        if not self.points:
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Pre toto obdobie nie sú žiadne merania.")
+            return
+        area = QRectF(60, 16, self.width() - 80, self.height() - 56)
+        y0, y1 = self.y_range()
+        t0, t1 = self.points[0][0], self.points[-1][0]
+        span = (t1 - t0).total_seconds()
+
+        def px(t):
+            return area.center().x() if span == 0 else area.left() + (t - t0).total_seconds() / span * area.width()
+
+        def py(v):
+            return area.bottom() - (v - y0) / (y1 - y0) * area.height()
+
+        lim = self.limits
+        for a, b, kind in ((-math.inf, lim.lo, "bad"), (lim.lo, lim.note, "ok"), (lim.note, lim.warn, "note"),
+                           (lim.warn, lim.hi, "warn"), (lim.hi, math.inf, "bad")):
+            a, b = max(a, y0), min(b, y1)
+            if a < b:
+                painter.fillRect(QRectF(area.left(), py(b), area.width(), py(a) - py(b)), QColor(*self.ZONES[kind]))
+
+        align = Qt.AlignmentFlag
+        for v in nice_ticks(y0, y1):  # vodorovné čiary s okrúhlymi hodnotami
+            painter.setPen(grid)
+            painter.drawLine(QPointF(area.left(), py(v)), QPointF(area.right(), py(v)))
+            painter.setPen(text)
+            painter.drawText(QRectF(0, py(v) - 10, area.left() - 6, 20), align.AlignRight | align.AlignVCenter, f"{v:.3g}")
+        day_format = "%d.%m." if span >= 2 * 86400 else "%d.%m. %H:%M"
+        for i in range(1 if span == 0 else 6):  # popisky času
+            t = t0 + (t1 - t0) * i / 5
+            painter.drawText(QRectF(px(t) - 45, area.bottom() + 6, 90, 20), align.AlignCenter, t.strftime(day_format))
+
+        points = [QPointF(px(t), py(v)) for t, v in self.points]
+        painter.setPen(QPen(QColor(31, 119, 180), 2))
+        for a, b in zip(points, points[1:]):
+            painter.drawLine(a, b)
+        painter.setPen(QPen(QColor("#1e1e1e" if self.dark else "white"), 1))
+        for pt, (t, v) in zip(points, self.points):
+            painter.setBrush(QColor(*self.POINTS[level(v, lim)]))
+            painter.drawEllipse(pt, 5, 5)
+            self.hits.append((pt, f"{t:%d.%m.%Y %H:%M} – {v:g} {self.unit}".strip()))
+
+    def mouseMoveEvent(self, event):
+        pos = event.position()
+        near = min(self.hits, key=lambda hit: (hit[0] - pos).manhattanLength(), default=None)
+        if near and (near[0] - pos).manhattanLength() < 16:
+            QToolTip.showText(event.globalPosition().toPoint(), near[1], self)
+        else:
+            QToolTip.hideText()
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("AquaControl")
         self.setMinimumSize(900, 600)
         self.camera = self.last_frame = None
+        self.last_frame_time = 0.0
         self.deleted = []  # vymazané merania, ktoré sa dajú vrátiť (posledné je na konci)
         init_db()
         self.dark = get_setting("dark_mode") == "1"
@@ -387,7 +596,8 @@ class MainWindow(QMainWindow):
         menu = QVBoxLayout()
         self.pages = QStackedWidget()
 
-        builders = (self.home_page, self.manual_page, self.scan_page, self.history_page, self.settings_page)
+        builders = (self.home_page, self.manual_page, self.scan_page, self.history_page, self.charts_page,
+                    self.settings_page)
         for i, (text, build) in enumerate(zip(NAV, builders)):
             btn = QPushButton(text)
             btn.setMinimumHeight(40)
@@ -406,11 +616,14 @@ class MainWindow(QMainWindow):
             self.stop_camera()
         if index == PAGE_HOME:
             self.refresh_home()
-        elif index == PAGE_HISTORY:
-            if not self.deleted and not db("SELECT 1 FROM measurements LIMIT 1", fetch=True):
-                QMessageBox.information(self, "História", "Zatiaľ nie sú žiadne merania.")
+        elif index in (PAGE_HISTORY, PAGE_CHARTS):
+            if not has_measurements() and not (index == PAGE_HISTORY and self.deleted):  # po vymazaní ide vrátiť späť
+                QMessageBox.information(self, NAV[index], "Zatiaľ nie sú žiadne merania.")
                 return
-            self.load_history()
+            if index == PAGE_HISTORY:
+                self.load_history()
+            else:
+                self.refresh_chart()
         elif index == PAGE_SETTINGS:
             self.load_settings_form()
         self.pages.setCurrentIndex(index)
@@ -436,10 +649,10 @@ class MainWindow(QMainWindow):
             self.home_label.setText("Zatiaľ nie sú žiadne merania")
             return
         date, *vals = rows[0]
-        findings = check(dict(zip((p.key for p in PARAMS), vals)), get_limits())
+        findings = check(dict(zip(KEYS, vals)), get_limits())
         ago = days_ago(date)
         lines = [f"Posledné meranie: {date}" + (f" ({ago})" if ago else ""),
-                 "&nbsp;&nbsp;&nbsp; ".join(f"{p.name} {v:g} {p.unit}".strip() for p, v in zip(PARAMS, vals)), ""]
+                 "&nbsp;&nbsp;&nbsp; ".join(f"{p.name} {fmt(v)} {p.unit}".strip() for p, v in zip(PARAMS, vals)), ""]
         if all(f.level == "note" for f in findings):
             lines.append("<span style='color:#43a047'>✔ Všetky hodnoty sú v norme</span>")
         for f in findings:
@@ -449,54 +662,27 @@ class MainWindow(QMainWindow):
 
     # ----- Zadať merania -----
     def manual_page(self):
-        page, layout = make_page("Manuálne zadanie meraní (Terra 6 in 1)")
-        form = QFormLayout()
-
-        self.input_date = QDateTimeEdit(QDateTime.currentDateTime())
-        self.input_date.setCalendarPopup(True)
-        self.input_date.setDisplayFormat("dd.MM.yyyy HH:mm")
-        form.addRow("Dátum a čas:", self.input_date)
-
-        self.inputs = {}
-        for p in PARAMS:
-            self.inputs[p.key] = spin(p.top)
-            form.addRow(f"{p.title}:", self.inputs[p.key])
-        layout.addLayout(form)
-
-        self.input_note = QTextEdit()
-        self.input_note.setPlaceholderText("Poznámka (voliteľné)")
-        layout.addWidget(self.input_note)
-
+        page, layout = make_page("Manuálne zadanie meraní (Tetra Test 6in1)")
+        self.form = MeasurementForm()
+        self.input_date, self.inputs, self.input_note = self.form.date, self.form.inputs, self.form.note
+        layout.addWidget(self.form)
         btn = QPushButton("Uložiť meranie")
         btn.clicked.connect(self.save_measurement)
         layout.addWidget(btn)
         return page
 
     def save_measurement(self):
-        values = {key: sb.value() for key, sb in self.inputs.items()}
+        values = self.form.values()
         findings = check(values, get_limits())
-        bad = [f for f in findings if f.level == "bad"]
-        if bad:  # okno s otázkou len pri „príliš nízke / vysoké“
-            text = "\n".join(f"• {f.text}" for f in bad)
-            answer = QMessageBox.warning(
-                self, "Hodnota mimo rozsahu", f"{text}\n\nUložiť meranie aj tak?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No)
-            if answer != QMessageBox.StandardButton.Yes:
-                return
-
+        if not confirm_out_of_range(self, findings):
+            return
         placeholders = ", ".join("?" * (len(PARAMS) + 2))
         db(f"INSERT INTO measurements (date, {COLS}, note) VALUES ({placeholders})",
-           (self.input_date.dateTime().toString("yyyy-MM-dd HH:mm:ss"),
-            *(values[p.key] for p in PARAMS), self.input_note.toPlainText()))
-
-        for sb in self.inputs.values():
-            sb.setValue(0)
-        self.input_note.clear()
-        self.input_date.setDateTime(QDateTime.currentDateTime())
-        saved = "Meranie bolo uložené do databázy."
+           (self.form.date_text(), *(values[k] for k in KEYS), self.form.note.toPlainText()))
+        self.form.reset()
         soft = [f"• {f.text}" + (f" → {f.hint}" if f.hint else "") for f in findings if f.level != "bad"]
-        QMessageBox.information(self, "Uložené", saved + ("\n\nPozor:\n" + "\n".join(soft) if soft else ""))
+        QMessageBox.information(self, "Uložené", "Meranie bolo uložené do databázy."
+                                + ("\n\nPozor:\n" + "\n".join(soft) if soft else ""))
 
     # ----- Skenovať test (kamera alebo fotka) -----
     def scan_page(self):
@@ -538,8 +724,7 @@ class MainWindow(QMainWindow):
         return page
 
     def strip_keys(self):
-        keys = [p.key for p in PARAMS]
-        return keys[::-1] if self.chk_reverse.isChecked() else keys
+        return KEYS[::-1] if self.chk_reverse.isChecked() else list(KEYS)
 
     def toggle_camera(self):
         if self.camera:
@@ -581,6 +766,9 @@ class MainWindow(QMainWindow):
                             "Skontroluj, či ju nepoužíva iná aplikácia a či je povolená v nastaveniach Windows.")
 
     def on_frame(self, frame):
+        if time.monotonic() - self.last_frame_time < 0.07:  # približne 14 snímok za sekundu stačí
+            return
+        self.last_frame_time = time.monotonic()
         image = frame.toImage()
         if not image.isNull():
             self.show_frame(image.convertToFormat(QImage.Format.Format_RGB32))
@@ -644,15 +832,18 @@ class MainWindow(QMainWindow):
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.cellDoubleClicked.connect(lambda *_: self.edit_selected_measurement())
         layout.addWidget(self.table)
 
         row = QHBoxLayout()
+        btn_edit = QPushButton("✏ Upraviť vybrané meranie")
         btn = QPushButton("🗑 Vymazať vybrané meranie")
         self.btn_undo = QPushButton("↩ Vrátiť posledné vymazanie")
+        btn_edit.clicked.connect(self.edit_selected_measurement)
         btn.clicked.connect(self.delete_selected_measurement)
         self.btn_undo.clicked.connect(self.undo_delete)
         self.btn_undo.setEnabled(False)
-        for b in (btn, self.btn_undo):
+        for b in (btn_edit, btn, self.btn_undo):
             b.setMinimumHeight(35)
             row.addWidget(b)
         layout.addLayout(row)
@@ -661,6 +852,7 @@ class MainWindow(QMainWindow):
     def load_history(self):
         rows = db(f"SELECT id, date, {COLS}, note FROM measurements ORDER BY date DESC, id DESC", fetch=True)
         limits = get_limits()
+        self.table.setUpdatesEnabled(False)  # bez prekresľovania po každej bunke je plnenie rýchlejšie
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
             for c, val in enumerate(row):
@@ -672,20 +864,46 @@ class MainWindow(QMainWindow):
                         item.setBackground(QColor(*background))
                         item.setForeground(QColor(*foreground))
                 self.table.setItem(r, c, item)
+        self.table.setUpdatesEnabled(True)
 
-    def delete_selected_measurement(self):
+    def selected_measurement_id(self):
+        """ID vybraného merania; ak nie je nič vybrané, upozorní a vráti None."""
         row = self.table.currentRow()
         if row < 0:
             QMessageBox.warning(self, "Chyba", "Najprv vyber meranie v tabuľke.")
+            return None
+        return int(self.table.item(row, 0).text())
+
+    def select_measurement(self, measurement_id):
+        for row in range(self.table.rowCount()):
+            if self.table.item(row, 0).text() == str(measurement_id):
+                self.table.selectRow(row)
+                return
+
+    def edit_selected_measurement(self):
+        measurement_id = self.selected_measurement_id()
+        if measurement_id is None:
             return
-        measurement_id = int(self.table.item(row, 0).text())
-        date = self.table.item(row, 1).text()
+        record = db(f"SELECT id, date, {COLS}, note FROM measurements WHERE id = ?", (measurement_id,), fetch=True)[0]
+        dialog = EditDialog(self, record)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        values = dialog.form.values()
+        db(f"UPDATE measurements SET date = ?, {SET_COLS}, note = ? WHERE id = ?",
+           (dialog.form.date_text(), *(values[k] for k in KEYS), dialog.form.note.toPlainText(), measurement_id))
+        self.load_history()
+        self.select_measurement(measurement_id)
+
+    def delete_selected_measurement(self):
+        measurement_id = self.selected_measurement_id()
+        if measurement_id is None:
+            return
+        record = db(f"SELECT id, date, {COLS}, note FROM measurements WHERE id = ?", (measurement_id,), fetch=True)[0]
         answer = QMessageBox.question(
-            self, "Potvrdenie vymazania", f"Naozaj chceš vymazať meranie z {date}?",
+            self, "Potvrdenie vymazania", f"Naozaj chceš vymazať meranie z {record[1]}?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if answer == QMessageBox.StandardButton.Yes:
-            self.deleted.append(db(f"SELECT id, date, {COLS}, note FROM measurements WHERE id = ?",
-                                   (measurement_id,), fetch=True)[0])
+            self.deleted.append(record)
             db("DELETE FROM measurements WHERE id = ?", (measurement_id,))
             self.load_history()
             self.btn_undo.setEnabled(True)
@@ -697,6 +915,57 @@ class MainWindow(QMainWindow):
         db(f"INSERT INTO measurements (id, date, {COLS}, note) VALUES ({placeholders})", self.deleted.pop())
         self.load_history()
         self.btn_undo.setEnabled(bool(self.deleted))
+
+    # ----- Grafy -----
+    def charts_page(self):
+        page, layout = make_page("Grafy")
+        row = QHBoxLayout()
+        self.chart_param, self.chart_period = QComboBox(), QComboBox()
+        for p in PARAMS:
+            self.chart_param.addItem(p.title, p.key)
+        for text, days in (("Posledných 7 dní", 7), ("Posledných 30 dní", 30), ("Posledných 90 dní", 90),
+                           ("Celá história", None)):
+            self.chart_period.addItem(text, days)
+        self.chart_period.setCurrentIndex(3)
+        for label, box in (("Parameter:", self.chart_param), ("Obdobie:", self.chart_period)):
+            row.addWidget(QLabel(label))
+            row.addWidget(box)
+            box.currentIndexChanged.connect(self.refresh_chart)
+        row.addStretch()
+        layout.addLayout(row)
+        self.chart = LineChart()
+        layout.addWidget(self.chart, 1)
+        self.chart_stats = QLabel()
+        self.chart_stats.setWordWrap(True)
+        layout.addWidget(self.chart_stats)
+        legend = QLabel("Pozadie: zelená = v norme, žltá = zvýšené, oranžová = odporúča sa zásah, červená = príliš "
+                        "nízke alebo vysoké (podľa hraníc v Nastaveniach). Pohni myšou nad bodom pre jeho hodnotu.")
+        legend.setWordWrap(True)
+        legend.setStyleSheet("color: gray;")
+        layout.addWidget(legend)
+        return page
+
+    def refresh_chart(self):
+        key, days = self.chart_param.currentData(), self.chart_period.currentData()
+        param = next(p for p in PARAMS if p.key == key)
+        sql, args = f"SELECT date, {key} FROM measurements WHERE {key} IS NOT NULL", ()
+        if days:
+            sql += " AND date >= ?"
+            args = ((datetime.now() - timedelta(days=days)).strftime(DATE_FMT),)
+        points = []
+        for date, value in db(sql + " ORDER BY date", args, fetch=True):
+            try:
+                points.append((datetime.strptime(date, DATE_FMT), value))
+            except ValueError:  # zlý formát dátumu sa preskočí
+                pass
+        self.chart.set_data(points, get_limits()[key], param.unit)
+        if not points:
+            self.chart_stats.clear()
+            return
+        values, unit = [v for _, v in points], f" {param.unit}" if param.unit else ""
+        self.chart_stats.setText(
+            f"Meraní: {len(values)}   minimum: {min(values):g}{unit}   maximum: {max(values):g}{unit}   "
+            f"priemer: {sum(values) / len(values):.2f}{unit}   posledné: {values[-1]:g}{unit} ({points[-1][0]:%d.%m.%Y})")
 
     # ----- Nastavenia -----
     def settings_page(self):
@@ -750,6 +1019,8 @@ class MainWindow(QMainWindow):
     def apply_theme(self):
         self.setStyleSheet(DARK_STYLE if self.dark else "")
         self.btn_theme.setText("☀ Svetlý režim" if self.dark else "🌙 Tmavý režim")
+        self.chart.dark = self.dark
+        self.chart.update()
 
     def toggle_theme(self):
         self.dark = not self.dark
@@ -770,13 +1041,13 @@ class MainWindow(QMainWindow):
                                 "zásah od ≤ príliš vysoké od) a „nízke pod“ musí byť menšie ako „príliš vysoké od“: "
                                 + ", ".join(bad))
             return
-        for key, lim in new.items():
-            db("UPDATE limits SET min_value = ?, note_value = ?, warn_value = ?, max_value = ? WHERE key = ?",
-               (lim.lo, lim.note, lim.warn, lim.hi, key))
+        db_many("UPDATE limits SET min_value = ?, note_value = ?, warn_value = ?, max_value = ? WHERE key = ?",
+                [(lim.lo, lim.note, lim.warn, lim.hi, key) for key, lim in new.items()])
         QMessageBox.information(self, "Uložené", "Hranice boli uložené.")
 
 
 if __name__ == "__main__":
+    sys.excepthook = handle_exception
     app = QApplication(sys.argv)
     window = MainWindow()
     window.show()

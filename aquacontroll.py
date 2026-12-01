@@ -850,7 +850,7 @@ class LineChart(QWidget):
 class AddSpeciesDialog(QDialog):
     """Výber druhu z katalógu (ide písať do poľa a hľadať) a počet kusov."""
 
-    def __init__(self, parent, species):
+    def __init__(self, parent, species, aquariums=(), current_id=None):
         super().__init__(parent)
         self.setWindowTitle("Pridať druh")
         self.setMinimumWidth(420)
@@ -865,12 +865,18 @@ class AddSpeciesDialog(QDialog):
         self.count.setRange(1, 9999)
         form.addRow("Druh:", self.combo)
         form.addRow("Počet kusov:", self.count)
+        self.aq_label, self.aq_combo = aquarium_picker(aquariums, current_id)
+        form.addRow(self.aq_label, self.aq_combo)
+        form.setRowVisible(self.aq_combo, len(aquariums) > 1)  # pri jednom akváriu sa výber neukáže
         buttons = QDialogButtonBox()
         buttons.addButton("Pridať", QDialogButtonBox.ButtonRole.AcceptRole)
         buttons.addButton("Zrušiť", QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
+
+    def aquarium_id(self):
+        return self.aq_combo.currentData()
 
     def chosen(self):
         """(id druhu, počet) alebo None, ak v poli nie je druh zo zoznamu."""
@@ -882,6 +888,19 @@ class AddSpeciesDialog(QDialog):
             QMessageBox.warning(self, "Druh", "Vyber druh zo zoznamu (môžeš začať písať jeho názov).")
             return
         super().accept()
+
+
+def aquarium_title(aquarium):
+    return f"{aquarium.name} ({aquarium.liters:g} l)" if aquarium.liters else aquarium.name
+
+
+def aquarium_picker(aquariums, current_id):
+    """Výber akvária pre dialóg: (popisok, zoznam). Pri jednom akváriu (alebo bez zoznamu) sa nezobrazuje."""
+    label, combo = QLabel("Akvárium:"), QComboBox()
+    for a in aquariums:
+        combo.addItem(aquarium_title(a), a.id)
+    combo.setCurrentIndex(max(0, combo.findData(current_id)))
+    return label, combo
 
 
 def optional_spin(top, decimals=2, step=0.1):
@@ -899,7 +918,7 @@ class CustomSpeciesDialog(QDialog):
     """Vlastný druh, ktorý nie je v katalógu: názov a rozpätia parametrov."""
     FIELDS = (("temp", "Teplota (°C)", 45), ("ph", "pH", 14), ("gh", "GH (°dGH)", 60), ("kh", "KH (°dKH)", 60))
 
-    def __init__(self, parent):
+    def __init__(self, parent, aquariums=(), current_id=None):
         super().__init__(parent)
         self.setWindowTitle("Vlastný druh")
         self.setMinimumWidth(460)
@@ -911,6 +930,9 @@ class CustomSpeciesDialog(QDialog):
         form.addRow("Názov druhu:", self.name)
         form.addRow("Latinský názov:", self.latin)
         form.addRow("Počet kusov:", self.count)
+        self.aq_label, self.aq_combo = aquarium_picker(aquariums, current_id)
+        form.addRow(self.aq_label, self.aq_combo)
+        form.setRowVisible(self.aq_combo, len(aquariums) > 1)
         self.ranges = {}
         for key, label, top in self.FIELDS:
             row = QHBoxLayout()
@@ -944,6 +966,9 @@ class CustomSpeciesDialog(QDialog):
             QMessageBox.warning(self, "Vlastný druh", problem)
             return
         super().accept()
+
+    def aquarium_id(self):
+        return self.aq_combo.currentData()
 
     def species_row(self):
         """Riadok pre tabuľku species."""
@@ -995,7 +1020,8 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(900, 600)
         self.camera = self.last_frame = None
         self.last_frame_time = 0.0
-        self.aquarium_id = None  # vybrané akvárium; pri jednom akváriu sa výber vôbec nezobrazuje
+        self.aquarium_id = None  # vybrané akvárium; pri jednom akváriu sa výbery vôbec nezobrazujú
+        self.aq_selectors = []   # všetky výbery akvária v aplikácii (menu, zadanie merania, grafy); držia sa spolu
         self.deleted = []  # vymazané merania, ktoré sa dajú vrátiť (posledné je na konci)
         init_db()
         self.dark = get_setting("dark_mode") == "1"
@@ -1004,8 +1030,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         main_layout = QHBoxLayout(central)
         menu = QVBoxLayout()
-        self.aq_label, self.aq_combo = QLabel("Akvárium:"), QComboBox()
-        self.aq_combo.currentIndexChanged.connect(self.on_aquarium_changed)
+        self.aq_label, self.aq_combo = self.aquarium_selector()
         menu.addWidget(self.aq_label)
         menu.addWidget(self.aq_combo)
         self.pages = QStackedWidget()
@@ -1026,26 +1051,63 @@ class MainWindow(QMainWindow):
         self.apply_theme()
         self.go(PAGE_HOME)
 
+    def aquarium_selector(self):
+        """Výber akvária (popisok + zoznam). Všetky výbery sú prepojené: zmena v jednom sa prejaví vo všetkých."""
+        label, combo = QLabel("Akvárium:"), QComboBox()
+        combo.currentIndexChanged.connect(lambda i, c=combo: self.set_aquarium(c.itemData(i)))
+        self.aq_selectors.append((label, combo))
+        return label, combo
+
+    def picker_row(self):
+        """Riadok s výberom akvária pre stránku (zobrazí sa až od druhého akvária)."""
+        row = QHBoxLayout()
+        label, combo = self.aquarium_selector()
+        row.addWidget(label)
+        row.addWidget(combo)
+        row.addStretch()
+        return row
+
     def refresh_aquariums(self):
-        """Načíta zoznam akvárií do výberu; ten sa zobrazí, až keď je akvárií viac ako jedno."""
+        """Načíta zoznam akvárií do všetkých výberov; zobrazia sa, až keď je akvárií viac ako jedno."""
         aquariums = get_aquariums()
         ids = [a.id for a in aquariums]
         if self.aquarium_id not in ids:
             saved = get_setting("last_aquarium")
             self.aquarium_id = int(saved) if saved.isdigit() and int(saved) in ids else ids[0]
-        self.aq_combo.blockSignals(True)
-        self.aq_combo.clear()
-        for a in aquariums:
-            self.aq_combo.addItem(f"{a.name} ({a.liters:g} l)" if a.liters else a.name, a.id)
-        self.aq_combo.setCurrentIndex(ids.index(self.aquarium_id))
-        self.aq_combo.blockSignals(False)
-        self.aq_label.setVisible(len(aquariums) > 1)
-        self.aq_combo.setVisible(len(aquariums) > 1)
+        for label, combo in self.aq_selectors:
+            combo.blockSignals(True)
+            combo.clear()
+            for a in aquariums:
+                combo.addItem(aquarium_title(a), a.id)
+            combo.setCurrentIndex(ids.index(self.aquarium_id))
+            combo.blockSignals(False)
+            label.setVisible(len(aquariums) > 1)
+            combo.setVisible(len(aquariums) > 1)
 
-    def on_aquarium_changed(self, index):
-        self.aquarium_id = self.aq_combo.itemData(index)
-        set_setting("last_aquarium", str(self.aquarium_id))
-        self.go(self.pages.currentIndex())
+    def set_aquarium(self, aquarium_id):
+        """Prepne vybrané akvárium vo všetkých výberoch a obnoví aktuálnu stránku."""
+        if aquarium_id is None or aquarium_id == self.aquarium_id:
+            return
+        self.aquarium_id = aquarium_id
+        set_setting("last_aquarium", str(aquarium_id))
+        for _, combo in self.aq_selectors:
+            combo.blockSignals(True)
+            combo.setCurrentIndex(combo.findData(aquarium_id))
+            combo.blockSignals(False)
+        self.refresh_page(self.pages.currentIndex())
+
+    def refresh_page(self, index):
+        """Obnoví údaje stránky po zmene akvária. Akvárium bez údajov ukáže prázdnu stránku (bez okna s upozornením),
+        aby na obrazovke nezostali údaje z predošlého akvária."""
+        if index == PAGE_HOME:
+            self.refresh_home()
+        elif index == PAGE_HISTORY:
+            self.load_history()
+            self.btn_undo.setEnabled(self.has_deleted())
+        elif index == PAGE_CHARTS:
+            self.refresh_chart()
+        elif index == PAGE_FISH:
+            self.load_fish()
 
     def current_aquarium(self):
         return next(a for a in get_aquariums() if a.id == self.aquarium_id)
@@ -1127,6 +1189,7 @@ class MainWindow(QMainWindow):
     # ----- Zadať merania -----
     def manual_page(self):
         page, layout = make_page("Manuálne zadanie meraní (Tetra Test 6in1)")
+        layout.addLayout(self.picker_row())  # meranie sa uloží do vybraného akvária (predvolene posledné vybrané)
         self.form = MeasurementForm()
         self.input_date, self.inputs, self.input_note = self.form.date, self.form.inputs, self.form.note
         layout.addWidget(self.form)
@@ -1287,6 +1350,7 @@ class MainWindow(QMainWindow):
     # ----- História -----
     def history_page(self):
         page, layout = make_page("História meraní")
+        layout.addLayout(self.picker_row())
         headers = ["ID", "Dátum"] + [p.title for p in PARAMS] + ["Poznámka"]
         self.table = QTableWidget(0, len(headers))
         self.table.setHorizontalHeaderLabels(headers)
@@ -1388,6 +1452,9 @@ class MainWindow(QMainWindow):
     def charts_page(self):
         page, layout = make_page("Grafy")
         row = QHBoxLayout()
+        label, combo = self.aquarium_selector()
+        row.addWidget(label)
+        row.addWidget(combo)
         self.chart_param, self.chart_period = QComboBox(), QComboBox()
         for p in PARAMS:
             self.chart_param.addItem(p.title, p.key)
@@ -1438,6 +1505,7 @@ class MainWindow(QMainWindow):
     # ----- Ryby -----
     def fish_page(self):
         page, layout = make_page("Ryby v akváriu")
+        layout.addLayout(self.picker_row())
         body = QHBoxLayout()
         left = QVBoxLayout()
         self.fish_table = QTableWidget(0, 4)
@@ -1548,16 +1616,18 @@ class MainWindow(QMainWindow):
         if not species:
             QMessageBox.information(self, "Ryby", "Katalóg druhov je prázdny. Pridaj vlastný druh.")
             return
-        dialog = AddSpeciesDialog(self, species)
+        dialog = AddSpeciesDialog(self, species, get_aquariums(), self.aquarium_id)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         species_id, count = dialog.chosen()
-        have = db("SELECT count FROM stock WHERE species_id = ? AND aquarium_id = ?", (species_id, self.aquarium_id), fetch=True)
+        aquarium_id = dialog.aquarium_id() or self.aquarium_id
+        have = db("SELECT count FROM stock WHERE species_id = ? AND aquarium_id = ?", (species_id, aquarium_id), fetch=True)
         if have:
             QMessageBox.information(self, "Ryby", f"Tento druh už máš v zozname ({have[0][0]} ks). "
                                     "Počet zmeníš tlačidlom „Zmeniť počet“.")
             return
-        db("INSERT INTO stock (species_id, count, aquarium_id) VALUES (?, ?, ?)", (species_id, count, self.aquarium_id))
+        db("INSERT INTO stock (species_id, count, aquarium_id) VALUES (?, ?, ?)", (species_id, count, aquarium_id))
+        self.set_aquarium(aquarium_id)  # zobrazí sa akvárium, do ktorého sa druh pridal
         self.load_fish()
 
     def change_fish_count(self):
@@ -1584,12 +1654,14 @@ class MainWindow(QMainWindow):
             self.load_fish()
 
     def add_custom_fish(self):
-        dialog = CustomSpeciesDialog(self)
+        dialog = CustomSpeciesDialog(self, get_aquariums(), self.aquarium_id)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         row = dialog.species_row()
+        aquarium_id = dialog.aquarium_id() or self.aquarium_id
         db(SPECIES_INSERT, row)
-        db("INSERT INTO stock (species_id, count, aquarium_id) VALUES (?, ?, ?)", (row[0], dialog.count.value(), self.aquarium_id))
+        db("INSERT INTO stock (species_id, count, aquarium_id) VALUES (?, ?, ?)", (row[0], dialog.count.value(), aquarium_id))
+        self.set_aquarium(aquarium_id)
         self.load_fish()
 
     def set_fish_photo(self):

@@ -28,28 +28,39 @@ DB_NAME = os.path.join(BASE_DIR, "aquarium.db")
 
 
 class Param(NamedTuple):
-    key: str    # názov stĺpca v DB
+    key: str        # názov stĺpca v DB
     name: str
     unit: str
-    lo: float   # pod touto hodnotou je výsledok príliš nízky
-    hi: float   # od tejto hodnoty je výsledok už príliš vysoký (ako „výmena vody od ...“ na obale)
-    top: float  # najvyššia hodnota, ktorú vieš zadať
-    hint: str   # rada pri prekročení maxima
+    lo: float       # pod touto hodnotou je výsledok príliš nízky
+    note: float     # od tejto hodnoty je „zvýšené, ale ešte v norme“
+    warn: float     # od tejto hodnoty sa odporúča zásah (napr. výmena vody)
+    hi: float       # od tejto hodnoty je výsledok príliš vysoký (ako „výmena vody od ...“ na obale)
+    top: float      # najvyššia hodnota, ktorú vieš zadať
+    hint: str       # rada pri „príliš vysoké“
+    warn_hint: str  # rada pri „odporúča sa zásah“
 
     @property
     def title(self):
         return f"{self.name} ({self.unit})" if self.unit else self.name
 
 
+class Limits(NamedTuple):
+    lo: float
+    note: float
+    warn: float
+    hi: float
+
+
 # Poradie ako na prúžku Tetra Test 6in1. Predvolené hranice vychádzajú z obalu testu (oblasti „O.K.“,
-# „Water change“, „Use AquaSafe“) a dajú sa zmeniť v Nastaveniach.
+# „Water change“, „Use AquaSafe“) a dajú sa zmeniť v Nastaveniach. Stupeň, ktorý parameter nepotrebuje,
+# má rovnakú hodnotu ako „hi“ (potom sa nikdy neuplatní).
 PARAMS = [
-    Param("no3", "NO₃", "mg/l", 0, 100, 250, "Vymeň časť vody."),
-    Param("no2", "NO₂", "mg/l", 0, 5, 250, "Vymeň časť vody a nepridávaj živočíchy."),
-    Param("gh", "GH", "°dGH", 4, 20, 250, ""),
-    Param("kh", "KH", "°dKH", 3, 15, 250, ""),
-    Param("ph", "pH", "", 6.8, 8.5, 14, ""),
-    Param("cl2", "Cl₂", "mg/l", 0, 0.8, 250, "Použi AquaSafe."),
+    Param("no3", "NO₃", "mg/l", 0, 25, 50, 100, 250, "Vymeň časť vody.", "Odporúča sa výmena vody."),
+    Param("no2", "NO₂", "mg/l", 0, 1, 1, 5, 250, "Vymeň časť vody a nepridávaj živočíchy.", "Odporúča sa výmena vody."),
+    Param("gh", "GH", "°dGH", 4, 20, 20, 20, 250, "", ""),
+    Param("kh", "KH", "°dKH", 3, 15, 15, 15, 250, "", ""),
+    Param("ph", "pH", "", 6.8, 8.5, 8.5, 8.5, 14, "", ""),
+    Param("cl2", "Cl₂", "mg/l", 0, 0.8, 0.8, 0.8, 250, "Použi AquaSafe.", ""),
 ]
 COLS = ", ".join(p.key for p in PARAMS)
 NAMES = {p.key: p.name for p in PARAMS}
@@ -72,6 +83,11 @@ BRIGHTNESS_WEIGHT = 0.15  # jas farby sa počíta len málo, aby zmena expozíci
 UNSURE_DISTANCE = 45      # väčší rozdiel farby od škály = hodnota je nejasná
 MIN_GAP = 8               # ak je druhý najbližší stupeň takmer rovnako blízko, hodnota je tiež nejasná
 DARK_LEVEL, BRIGHT_LEVEL, UNEVEN_RATIO = 70, 230, 0.7  # kontrola osvetlenia
+
+LEVEL_ORDER = {"bad": 0, "warn": 1, "note": 2}
+LEVEL_TEXT = {"bad": ("#c62828", "⚠"), "warn": ("#e65100", "⚠"), "note": ("#1e88e5", "ℹ")}   # farba a symbol v texte
+LEVEL_CELL = {"bad": ((200, 60, 60), (255, 255, 255)), "warn": ((240, 150, 50), (0, 0, 0)),
+              "note": ((255, 236, 160), (0, 0, 0))}                                             # pozadie a písmo v tabuľke
 
 DARK_STYLE = """
 QWidget { background-color: #121212; color: #E0E0E0; }
@@ -97,22 +113,34 @@ def init_db():
     db("""CREATE TABLE IF NOT EXISTS measurements (
         id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT,
         ph REAL, kh REAL, gh REAL, no2 REAL, no3 REAL, cl2 REAL, note TEXT)""")
-    db("CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, min_value REAL, max_value REAL)")
+    db("""CREATE TABLE IF NOT EXISTS limits (
+        key TEXT PRIMARY KEY, min_value REAL, max_value REAL, note_value REAL, warn_value REAL)""")
     db("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+    for col in ("note_value", "warn_value"):  # databáza zo staršej verzie nemá stupne „zvýšené“
+        if col not in [r[1] for r in db("PRAGMA table_info(limits)", fetch=True)]:
+            db(f"ALTER TABLE limits ADD COLUMN {col} REAL")
     for p in PARAMS:
-        db("INSERT OR IGNORE INTO limits VALUES (?, ?, ?)", (p.key, p.lo, p.hi))
+        db("INSERT OR IGNORE INTO limits (key, min_value, max_value, note_value, warn_value) VALUES (?, ?, ?, ?, ?)",
+           (p.key, p.lo, p.hi, p.note, p.warn))
     if get_setting("limits_v") != "2":
         # hranice zo starej verzie: horná hranica bola „najviac povolené“, teraz je „od tejto hodnoty je zle“;
         # nezmyselné dvojice (horná nie je nad dolnou, napr. Cl₂ 0 - 0) sa vrátia na predvolené
         for p in PARAMS:
-            lo, hi = get_limits()[p.key]
-            if hi <= lo:
-                db("UPDATE limits SET min_value = ?, max_value = ? WHERE key = ?", (p.lo, p.hi, p.key))
+            lim = get_limits()[p.key]
+            if lim.hi <= lim.lo:
+                db("UPDATE limits SET min_value = ?, max_value = ?, note_value = ?, warn_value = ? WHERE key = ?",
+                   (p.lo, p.hi, p.note, p.warn, p.key))
         set_setting("limits_v", "2")
+    for p in PARAMS:  # stupne pre riadky, ktoré ich ešte nemajú: predvolené, nie však nad vlastnou hornou hranicou
+        lim = get_limits()[p.key]
+        if lim.note is None or lim.warn is None:
+            warn = min(p.warn, lim.hi)
+            db("UPDATE limits SET note_value = ?, warn_value = ? WHERE key = ?", (min(p.note, warn), warn, p.key))
 
 
 def get_limits():
-    return {key: (lo, hi) for key, lo, hi in db("SELECT key, min_value, max_value FROM limits", fetch=True)}
+    rows = db("SELECT key, min_value, note_value, warn_value, max_value FROM limits", fetch=True)
+    return {key: Limits(lo, note, warn, hi) for key, lo, note, warn, hi in rows}
 
 
 def get_setting(key, default=""):
@@ -124,25 +152,37 @@ def set_setting(key, value):
     db("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, value))
 
 
-def in_range(value, lo, hi):
-    """Hodnota je v poriadku, ak nie je pod dolnou hranicou a zároveň je pod hornou (od hornej je už vysoká)."""
-    return lo <= value < hi
+class Finding(NamedTuple):
+    level: str  # "bad" = príliš nízke / vysoké, "warn" = odporúča sa zásah, "note" = zvýšené, ale ešte v norme
+    text: str
+    hint: str
+
+
+def level(value, lim):
+    """Stupeň hodnoty: "ok", "note", "warn" alebo "bad". Hranice „od“ platia vrátane, dolná hranica „pod“."""
+    if value < lim.lo or value >= lim.hi:
+        return "bad"
+    if value >= lim.warn:
+        return "warn"
+    return "note" if value >= lim.note else "ok"
 
 
 def check(values, limits):
-    """Vráti zoznam (text, rada) pre každú hodnotu mimo hraníc."""
-    problems = []
+    """Vráti zoznam Finding pre všetky hodnoty, ktoré nie sú úplne v poriadku (najzávažnejšie prvé)."""
+    found = []
     for p in PARAMS:
-        lo, hi = limits[p.key]
-        v = values[p.key]
-        if in_range(v, lo, hi):
-            continue
+        lim, v = limits[p.key], values[p.key]
+        lv = level(v, lim)
         shown = f"{v:g} {p.unit}".strip()
-        if v < lo:
-            problems.append((f"{p.name} je príliš nízke: {shown} (pod {lo:g} je to už nízke)", ""))
-        else:
-            problems.append((f"{p.name} je príliš vysoké: {shown} (od {hi:g} je to už vysoké)", p.hint))
-    return problems
+        if lv == "bad" and v < lim.lo:
+            found.append(Finding(lv, f"{p.name} je príliš nízke: {shown} (pod {lim.lo:g} je to už nízke)", ""))
+        elif lv == "bad":
+            found.append(Finding(lv, f"{p.name} je príliš vysoké: {shown} (od {lim.hi:g} je to už vysoké)", p.hint))
+        elif lv == "warn":
+            found.append(Finding(lv, f"{p.name} je zvýšené: {shown} (od {lim.warn:g} sa odporúča zásah)", p.warn_hint))
+        elif lv == "note":
+            found.append(Finding(lv, f"{p.name} je zvýšené, ale ešte v norme: {shown}", ""))
+    return sorted(found, key=lambda f: LEVEL_ORDER[f.level])
 
 
 def days_ago(date_text):
@@ -396,15 +436,15 @@ class MainWindow(QMainWindow):
             self.home_label.setText("Zatiaľ nie sú žiadne merania")
             return
         date, *vals = rows[0]
-        problems = check(dict(zip((p.key for p in PARAMS), vals)), get_limits())
+        findings = check(dict(zip((p.key for p in PARAMS), vals)), get_limits())
         ago = days_ago(date)
         lines = [f"Posledné meranie: {date}" + (f" ({ago})" if ago else ""),
-                 "   ".join(f"{p.name} {v:g} {p.unit}".strip() for p, v in zip(PARAMS, vals)), ""]
-        if problems:
-            lines += [f"<span style='color:#e65100'>⚠ {text}" + (f" → {hint}" if hint else "") + "</span>"
-                      for text, hint in problems]
-        else:
+                 "&nbsp;&nbsp;&nbsp; ".join(f"{p.name} {v:g} {p.unit}".strip() for p, v in zip(PARAMS, vals)), ""]
+        if all(f.level == "note" for f in findings):
             lines.append("<span style='color:#43a047'>✔ Všetky hodnoty sú v norme</span>")
+        for f in findings:
+            color, icon = LEVEL_TEXT[f.level]
+            lines.append(f"<span style='color:{color}'>{icon} {f.text}" + (f" → {f.hint}" if f.hint else "") + "</span>")
         self.home_label.setText("<br>".join(lines))
 
     # ----- Zadať merania -----
@@ -434,9 +474,10 @@ class MainWindow(QMainWindow):
 
     def save_measurement(self):
         values = {key: sb.value() for key, sb in self.inputs.items()}
-        problems = check(values, get_limits())
-        if problems:
-            text = "\n".join(f"• {t}" for t, _ in problems)
+        findings = check(values, get_limits())
+        bad = [f for f in findings if f.level == "bad"]
+        if bad:  # okno s otázkou len pri „príliš nízke / vysoké“
+            text = "\n".join(f"• {f.text}" for f in bad)
             answer = QMessageBox.warning(
                 self, "Hodnota mimo rozsahu", f"{text}\n\nUložiť meranie aj tak?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -453,7 +494,9 @@ class MainWindow(QMainWindow):
             sb.setValue(0)
         self.input_note.clear()
         self.input_date.setDateTime(QDateTime.currentDateTime())
-        QMessageBox.information(self, "Uložené", "Meranie bolo uložené do databázy.")
+        saved = "Meranie bolo uložené do databázy."
+        soft = [f"• {f.text}" + (f" → {f.hint}" if f.hint else "") for f in findings if f.level != "bad"]
+        QMessageBox.information(self, "Uložené", saved + ("\n\nPozor:\n" + "\n".join(soft) if soft else ""))
 
     # ----- Skenovať test (kamera alebo fotka) -----
     def scan_page(self):
@@ -623,10 +666,11 @@ class MainWindow(QMainWindow):
             for c, val in enumerate(row):
                 item = QTableWidgetItem("" if val is None else f"{val:g}" if isinstance(val, float) else str(val))
                 if 2 <= c < 2 + len(PARAMS) and val is not None:
-                    lo, hi = limits[PARAMS[c - 2].key]
-                    if not in_range(val, lo, hi):  # hodnota mimo hraníc -> červené pozadie
-                        item.setBackground(QColor(200, 60, 60))
-                        item.setForeground(QColor("white"))
+                    lv = level(val, limits[PARAMS[c - 2].key])
+                    if lv != "ok":  # farba bunky podľa stupňa: červená, oranžová, žltá
+                        background, foreground = LEVEL_CELL[lv]
+                        item.setBackground(QColor(*background))
+                        item.setForeground(QColor(*foreground))
                 self.table.setItem(r, c, item)
 
     def delete_selected_measurement(self):
@@ -674,22 +718,23 @@ class MainWindow(QMainWindow):
 
         limits = QGroupBox("Hranice hodnôt (kedy appka upozorní)")
         limits_layout = QVBoxLayout(limits)
-        explain = QLabel("Výsledok pod hodnotou „nízke pod“ je príliš nízky a od hodnoty „vysoké od“ je už príliš "
-                         "vysoký – rovnako ako „výmena vody od …“ na obale testu.")
+        explain = QLabel("Pod „Nízke pod“ je hodnota príliš nízka. Od „Zvýšené od“ je zvýšená, ale ešte v norme, od "
+                         "„Odporúča sa zásah od“ sa odporúča zasiahnuť (napr. vymeniť vodu) a od „Príliš vysoké od“ je "
+                         "už príliš vysoká. Stupeň, ktorý nepotrebuješ, nastav rovnako ako „Príliš vysoké od“.")
         explain.setWordWrap(True)
         limits_layout.addWidget(explain)
-        form = QFormLayout()
+        grid = QGridLayout()
         self.limit_inputs = {}
-        for p in PARAMS:
-            lo, hi = spin(p.top), spin(p.top)
-            row = QHBoxLayout()
-            for text, widget in (("nízke pod", lo), ("vysoké od", hi)):
-                row.addWidget(QLabel(text))
-                row.addWidget(widget)
-            row.addStretch()
-            form.addRow(f"{p.title}:", row)
-            self.limit_inputs[p.key] = (lo, hi)
-        limits_layout.addLayout(form)
+        for col, head in enumerate(("Nízke pod", "Zvýšené od", "Odporúča sa zásah od", "Príliš vysoké od"), start=1):
+            label = QLabel(f"<b>{head}</b>")
+            label.setWordWrap(True)
+            grid.addWidget(label, 0, col)
+        for row, p in enumerate(PARAMS, start=1):
+            grid.addWidget(QLabel(p.title), row, 0)
+            self.limit_inputs[p.key] = {name: spin(p.top) for name in Limits._fields}
+            for col, name in enumerate(Limits._fields, start=1):
+                grid.addWidget(self.limit_inputs[p.key][name], row, col)
+        limits_layout.addLayout(grid)
         btn_limits = QPushButton("Uložiť hranice")
         btn_limits.clicked.connect(self.save_limits)
         limits_layout.addWidget(btn_limits)
@@ -698,9 +743,9 @@ class MainWindow(QMainWindow):
         return page
 
     def load_settings_form(self):
-        for key, (lo, hi) in get_limits().items():
-            self.limit_inputs[key][0].setValue(lo)
-            self.limit_inputs[key][1].setValue(hi)
+        for key, lim in get_limits().items():
+            for name, box in self.limit_inputs[key].items():
+                box.setValue(getattr(lim, name))
 
     def apply_theme(self):
         self.setStyleSheet(DARK_STYLE if self.dark else "")
@@ -715,14 +760,19 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Uložené", "Nastavenia boli uložené.")
 
     def save_limits(self):
-        new = {key: (lo.value(), hi.value()) for key, (lo, hi) in self.limit_inputs.items()}
-        bad = [p.name for p in PARAMS if new[p.key][0] >= new[p.key][1]]
+        new = {key: Limits(*(boxes[name].value() for name in Limits._fields)) for key, boxes in self.limit_inputs.items()}
+        bad = [p.name for p in PARAMS
+               if not (new[p.key].lo <= new[p.key].note <= new[p.key].warn <= new[p.key].hi
+                       and new[p.key].lo < new[p.key].hi)]
         if bad:
             QMessageBox.warning(self, "Neplatné hranice",
-                                "„Nízke pod“ musí byť menšie ako „vysoké od“: " + ", ".join(bad))
+                                "Hranice musia ísť od najnižšej po najvyššiu (nízke pod ≤ zvýšené od ≤ odporúča sa "
+                                "zásah od ≤ príliš vysoké od) a „nízke pod“ musí byť menšie ako „príliš vysoké od“: "
+                                + ", ".join(bad))
             return
-        for key, (lo, hi) in new.items():
-            db("UPDATE limits SET min_value = ?, max_value = ? WHERE key = ?", (lo, hi, key))
+        for key, lim in new.items():
+            db("UPDATE limits SET min_value = ?, note_value = ?, warn_value = ?, max_value = ? WHERE key = ?",
+               (lim.lo, lim.note, lim.warn, lim.hi, key))
         QMessageBox.information(self, "Uložené", "Hranice boli uložené.")
 
 

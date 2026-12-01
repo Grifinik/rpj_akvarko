@@ -1,10 +1,12 @@
 """AquaControl - evidencia meraní kvality vody v akváriu (PyQt6 + SQLite)."""
+import json
 import math
 import os
 import sqlite3
 import sys
 import time
 import traceback
+import uuid
 from contextlib import closing
 from datetime import datetime, timedelta
 from typing import NamedTuple
@@ -13,9 +15,9 @@ from PyQt6.QtCore import QDateTime, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox, QDoubleSpinBox,
-    QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-    QMainWindow, QMessageBox, QPushButton, QSizePolicy, QStackedWidget, QTableWidget,
-    QTableWidgetItem, QTextEdit, QToolTip, QVBoxLayout, QWidget,
+    QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog,
+    QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton, QSizePolicy, QSpinBox, QStackedWidget,
+    QTableWidget, QTableWidgetItem, QTextEdit, QToolTip, QVBoxLayout, QWidget,
 )
 
 try:  # kamera je voliteľná; bez QtMultimedia funguje zvyšok aplikácie
@@ -37,6 +39,14 @@ def data_dir():
 
 
 DATA_DIR = data_dir()
+
+
+def resource_path(name):
+    """Súbor dodaný spolu s appkou (pri .exe ho PyInstaller rozbalí do dočasného priečinka)."""
+    return os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), name)
+
+
+CATALOG_PATH = resource_path("katalog_ryb.json")
 DB_NAME = os.path.join(DATA_DIR, "aquarium.db")
 DATE_FMT = "%Y-%m-%d %H:%M:%S"     # formát dátumu v databáze (Python)
 QT_DATE_FMT = "yyyy-MM-dd HH:mm:ss"  # ten istý formát pre Qt
@@ -81,8 +91,8 @@ KEYS = [p.key for p in PARAMS]
 COLS = ", ".join(KEYS)
 SET_COLS = ", ".join(f"{k} = ?" for k in KEYS)
 NAMES = {p.key: p.name for p in PARAMS}
-NAV = ["Domov", "Zadať merania", "Skenovať test", "História", "Grafy", "Nastavenia"]
-PAGE_HOME, PAGE_MANUAL, PAGE_SCAN, PAGE_HISTORY, PAGE_CHARTS, PAGE_SETTINGS = range(6)
+NAV = ["Domov", "Zadať merania", "Skenovať test", "História", "Grafy", "Ryby", "Nastavenia"]
+PAGE_HOME, PAGE_MANUAL, PAGE_SCAN, PAGE_HISTORY, PAGE_CHARTS, PAGE_FISH, PAGE_SETTINGS = range(7)
 
 # ----- Škála farieb testu Tetra Test 6in1 (hodnota, RGB políčka) -----
 # Farby sú odmerané z fotky farebnej škály na obale (po vyrovnaní bielej). Svetlé políčka (NO₃ 0 a 10,
@@ -101,6 +111,7 @@ UNSURE_DISTANCE = 45      # väčší rozdiel farby od škály = hodnota je neja
 MIN_GAP = 8               # ak je druhý najbližší stupeň takmer rovnako blízko, hodnota je tiež nejasná
 DARK_LEVEL, BRIGHT_LEVEL, UNEVEN_RATIO = 70, 230, 0.7  # kontrola osvetlenia
 
+FISH_COLORS = {"ok": "#43a047", "warn": "#e65100", "bad": "#c62828"}
 LEVEL_ORDER = {"bad": 0, "warn": 1, "note": 2}
 LEVEL_TEXT = {"bad": ("#c62828", "⚠"), "warn": ("#e65100", "⚠"), "note": ("#1e88e5", "ℹ")}   # farba a symbol v texte
 LEVEL_CELL = {"bad": ((200, 60, 60), (255, 255, 255)), "warn": ((240, 150, 50), (0, 0, 0)),
@@ -144,6 +155,12 @@ def init_db():
     db("""CREATE TABLE IF NOT EXISTS limits (
         key TEXT PRIMARY KEY, min_value REAL, max_value REAL, note_value REAL, warn_value REAL)""")
     db("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+    db("""CREATE TABLE IF NOT EXISTS species (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, latin TEXT, grp TEXT,
+        temp_min REAL, temp_max REAL, ph_min REAL, ph_max REAL, gh_min REAL, gh_max REAL, kh_min REAL, kh_max REAL,
+        no3_max REAL, difficulty INTEGER, note TEXT, source TEXT, custom INTEGER DEFAULT 0)""")
+    db("CREATE TABLE IF NOT EXISTS stock (id INTEGER PRIMARY KEY AUTOINCREMENT, species_id TEXT NOT NULL, count INTEGER NOT NULL)")
+    import_catalog()
     for col in ("note_value", "warn_value"):  # databáza zo staršej verzie nemá stupne „zvýšené“
         if col not in [r[1] for r in db("PRAGMA table_info(limits)", fetch=True)]:
             db(f"ALTER TABLE limits ADD COLUMN {col} REAL")
@@ -216,17 +233,22 @@ def fmt(value):
     return "-" if value is None else f"{value:g}"
 
 
+def write_log(text):
+    """Zapíše správu do aquacontroll.log (chyba pri zápise sa ignoruje)."""
+    try:
+        with open(os.path.join(DATA_DIR, "aquacontroll.log"), "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():{DATE_FMT}}\n{text}\n\n")
+    except OSError:
+        pass
+
+
 def handle_exception(exc_type, exc, tb):
     """Neočakávaná chyba: zapíše sa do aquacontroll.log a zobrazí sa okno namiesto pádu aplikácie."""
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, exc, tb)
         return
+    write_log("".join(traceback.format_exception(exc_type, exc, tb)))
     log = os.path.join(DATA_DIR, "aquacontroll.log")
-    try:
-        with open(log, "a", encoding="utf-8") as f:
-            f.write(f"{datetime.now():{DATE_FMT}}\n" + "".join(traceback.format_exception(exc_type, exc, tb)) + "\n")
-    except OSError:
-        pass
     QMessageBox.critical(None, "Chyba", f"Nastala neočakávaná chyba:\n{exc}\n\nPodrobnosti sú v súbore {log}.")
 
 
@@ -236,6 +258,154 @@ def days_ago(date_text):
     except ValueError:
         return ""
     return "dnes" if days == 0 else "včera" if days == 1 else f"pred {days} dňami" if days > 1 else ""
+
+
+# ================= RYBY =================
+class Species(NamedTuple):
+    id: str
+    name: str
+    latin: str
+    grp: str            # ryba / krevetka ...
+    temp: tuple | None  # (od, do) alebo None, ak zdroj hodnotu neuvádza (nekontroluje sa)
+    ph: tuple | None
+    gh: tuple | None
+    kh: tuple | None
+    no3_max: float | None
+    difficulty: int | None
+    note: str
+    source: str
+    custom: bool
+
+
+SPECIES_COLS = ("id, name, latin, grp, temp_min, temp_max, ph_min, ph_max, gh_min, gh_max, kh_min, kh_max, "
+                "no3_max, difficulty, note, source, custom")
+SPECIES_INSERT = f"INSERT OR IGNORE INTO species ({SPECIES_COLS}) VALUES ({', '.join('?' * 17)})"
+RANGE_CHECKS = (("temp", "teplota"), ("ph", "pH"), ("gh", "GH"), ("kh", "KH"))  # kľúč v Species, názov
+RANGE_UNITS = {"temp": " °C", "ph": "", "gh": " °dGH", "kh": " °dKH"}
+
+
+def species_values(d):
+    """Riadok pre tabuľku species zo záznamu v katalógu (JSON)."""
+    def pair(key):
+        value = d.get(key)
+        return (value[0], value[1]) if value else (None, None)
+    return (d["id"], d["name"], d.get("latin", ""), d.get("grp", ""), *pair("temp"), *pair("ph"), *pair("gh"),
+            *pair("kh"), d.get("no3_max"), d.get("difficulty"), d.get("note", ""), d.get("source", ""), 0)
+
+
+def import_catalog(path=None):
+    """Doplní do databázy druhy z katalógu; druhy, ktoré v databáze už sú (aj upravené), sa nemenia."""
+    try:
+        with open(path or CATALOG_PATH, encoding="utf-8") as f:
+            items = json.load(f)["druhy"]
+        rows = [species_values(d) for d in items]
+    except (OSError, ValueError, KeyError, TypeError) as exc:  # appka funguje aj bez katalógu
+        write_log(f"Katalóg druhov sa nenačítal: {exc!r}")
+        return
+    db_many(SPECIES_INSERT, rows)
+
+
+def get_species():
+    def rng(lo, hi):
+        return None if lo is None or hi is None else (lo, hi)
+    return {r[0]: Species(r[0], r[1], r[2] or "", r[3] or "", rng(r[4], r[5]), rng(r[6], r[7]), rng(r[8], r[9]),
+                          rng(r[10], r[11]), r[12], r[13], r[14] or "", r[15] or "", bool(r[16]))
+            for r in db(f"SELECT {SPECIES_COLS} FROM species", fetch=True)}
+
+
+def get_stock():
+    """[(id záznamu, Species, počet)] pre druhy v akváriu; druh, ktorý z katalógu zmizol, sa preskočí."""
+    species = get_species()
+    return [(sid, species[spid], count)
+            for sid, spid, count in db("SELECT id, species_id, count FROM stock ORDER BY id", fetch=True)
+            if spid in species]
+
+
+def latest_water():
+    """(dátum, hodnoty) posledného merania alebo None."""
+    rows = db(f"SELECT date, {COLS} FROM measurements ORDER BY date DESC, id DESC LIMIT 1", fetch=True)
+    return (rows[0][0], dict(zip(KEYS, rows[0][1:]))) if rows else None
+
+
+def species_issues(sp, water):
+    """Čo v nameranej vode druhu nevyhovuje (prázdny zoznam = v poriadku; chýbajúce hodnoty sa preskočia)."""
+    issues = []
+    for key, label in RANGE_CHECKS:
+        rng, value = getattr(sp, key), water.get(key)
+        if rng is None or value is None:
+            continue
+        if value < rng[0]:
+            issues.append(f"{label} {value:g} je pod {rng[0]:g}")
+        elif value > rng[1]:
+            issues.append(f"{label} {value:g} je nad {rng[1]:g}")
+    nitrate = water.get("no3")
+    if sp.no3_max is not None and nitrate is not None and nitrate > sp.no3_max:
+        issues.append(f"NO₃ {nitrate:g} je nad {sp.no3_max:g}")
+    return issues
+
+
+def common_ranges(species_list):
+    """Pre každý parameter spoločné rozpätie všetkých druhov: {kľúč: (názov, od, do, kto má najvyššie "od", kto najnižšie "do")}.
+    Ak je "od" väčšie ako "do", druhy sa v jednom akváriu nezlučujú."""
+    out = {}
+    for key, label in RANGE_CHECKS:
+        items = [(sp, getattr(sp, key)) for sp in species_list if getattr(sp, key) is not None]
+        if items:
+            lo_sp, lo_rng = max(items, key=lambda i: i[1][0])
+            hi_sp, hi_rng = min(items, key=lambda i: i[1][1])
+            out[key] = (label, lo_rng[0], hi_rng[1], lo_sp.name, hi_sp.name)
+    return out
+
+
+def fish_lines(species_list, water):
+    """Vyhodnotenie vody pre druhy v akváriu: zoznam (stupeň, text), stupeň je "ok", "warn" alebo "bad"."""
+    lines = []
+    for sp in species_list:
+        lines += [("warn", f"{sp.name}: {issue}") for issue in species_issues(sp, water)]
+    for label, lo, hi, lo_name, hi_name in common_ranges(species_list).values():
+        if lo > hi:
+            lines.append(("bad", f"{label}: {lo_name} potrebuje aspoň {lo:g}, ale {hi_name} znesie najviac {hi:g} – "
+                                 "tieto druhy sa v jednom akváriu nezlučujú"))
+    if not lines and species_list and water:
+        lines.append(("ok", "Hodnoty vody vyhovujú všetkým druhom."))
+    return lines
+
+
+def requirement_lines(sp, water):
+    """Nároky druhu s aktuálnou hodnotou vody: ["pH: 6 – 8 · teraz 6.4 ⚠", ...]."""
+    lines = []
+    for key, label in RANGE_CHECKS:
+        title = label.capitalize() if label.islower() else label  # „teplota“ -> „Teplota“, „pH“ ostane „pH“
+        rng, value = getattr(sp, key), water.get(key)
+        if rng is None:
+            lines.append(f"{title}: neuvedené")
+            continue
+        now = "" if value is None else f" · teraz {value:g} {'✔' if rng[0] <= value <= rng[1] else '⚠'}"
+        lines.append(f"{title}: {rng[0]:g} – {rng[1]:g}{RANGE_UNITS[key]}{now}")
+    if sp.no3_max is not None:
+        value = water.get("no3")
+        now = "" if value is None else f" · teraz {value:g} {'✔' if value <= sp.no3_max else '⚠'}"
+        lines.append(f"NO₃: najviac {sp.no3_max:g} mg/l{now}")
+    return lines
+
+
+def image_path(species_id):
+    for ext in ("jpg", "jpeg", "png"):
+        path = os.path.join(DATA_DIR, "obrazky", f"{species_id}.{ext}")
+        if os.path.exists(path):
+            return path
+    return None
+
+
+def save_species_image(species_id, source_path):
+    """Uloží fotku druhu zmenšenú na šírku najviac 400 px (JPEG), aby nezaberala veľa miesta. True = uložené."""
+    image = QImage(source_path)
+    if image.isNull():
+        return False
+    if image.width() > 400:
+        image = image.scaledToWidth(400, Qt.TransformationMode.SmoothTransformation)
+    os.makedirs(os.path.join(DATA_DIR, "obrazky"), exist_ok=True)
+    return image.save(os.path.join(DATA_DIR, "obrazky", f"{species_id}.jpg"), "JPG", 85)
 
 
 # ================= SKENOVANIE TESTU (farby) =================
@@ -579,6 +749,108 @@ class LineChart(QWidget):
             QToolTip.hideText()
 
 
+class AddSpeciesDialog(QDialog):
+    """Výber druhu z katalógu (ide písať do poľa a hľadať) a počet kusov."""
+
+    def __init__(self, parent, species):
+        super().__init__(parent)
+        self.setWindowTitle("Pridať druh")
+        self.setMinimumWidth(420)
+        form = QFormLayout(self)
+        self.combo = QComboBox()
+        self.combo.setEditable(True)
+        self.combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        for sp in sorted(species.values(), key=lambda s: s.name.lower()):
+            self.combo.addItem(f"{sp.name} ({sp.latin})" if sp.latin else sp.name, sp.id)
+        self.combo.setCurrentIndex(-1)
+        self.count = QSpinBox()
+        self.count.setRange(1, 9999)
+        form.addRow("Druh:", self.combo)
+        form.addRow("Počet kusov:", self.count)
+        buttons = QDialogButtonBox()
+        buttons.addButton("Pridať", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.addButton("Zrušiť", QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def chosen(self):
+        """(id druhu, počet) alebo None, ak v poli nie je druh zo zoznamu."""
+        index = self.combo.findText(self.combo.currentText())
+        return (self.combo.itemData(index), self.count.value()) if index >= 0 else None
+
+    def accept(self):
+        if self.chosen() is None:
+            QMessageBox.warning(self, "Druh", "Vyber druh zo zoznamu (môžeš začať písať jeho názov).")
+            return
+        super().accept()
+
+
+def optional_spin(top):
+    """Číselné pole, v ktorom minimum znamená „neuvedené“ (hodnota sa potom nekontroluje)."""
+    sb = spin(top)
+    sb.setRange(-1.0, top)
+    sb.setSpecialValueText("neuvedené")
+    sb.setValue(-1.0)
+    return sb
+
+
+class CustomSpeciesDialog(QDialog):
+    """Vlastný druh, ktorý nie je v katalógu: názov a rozpätia parametrov."""
+    FIELDS = (("temp", "Teplota (°C)", 45), ("ph", "pH", 14), ("gh", "GH (°dGH)", 60), ("kh", "KH (°dKH)", 60))
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("Vlastný druh")
+        self.setMinimumWidth(460)
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+        self.name, self.latin = QLineEdit(), QLineEdit()
+        self.count = QSpinBox()
+        self.count.setRange(1, 9999)
+        form.addRow("Názov druhu:", self.name)
+        form.addRow("Latinský názov:", self.latin)
+        form.addRow("Počet kusov:", self.count)
+        self.ranges = {}
+        for key, label, top in self.FIELDS:
+            row = QHBoxLayout()
+            self.ranges[key] = (optional_spin(top), optional_spin(top))
+            for text, box in zip(("od", "do"), self.ranges[key]):
+                row.addWidget(QLabel(text))
+                row.addWidget(box)
+            row.addStretch()
+            form.addRow(f"{label}:", row)
+        layout.addLayout(form)
+        layout.addWidget(QLabel("Parameter, ktorý nepoznáš, nechaj „neuvedené“ – nebude sa kontrolovať."))
+        buttons = QDialogButtonBox()
+        buttons.addButton("Pridať druh", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.addButton("Zrušiť", QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def accept(self):
+        problem = "" if self.name.text().strip() else "Zadaj názov druhu."
+        for key, label, _ in self.FIELDS:
+            lo, hi = (box.value() for box in self.ranges[key])
+            if (lo < 0) != (hi < 0):
+                problem = f"{label}: zadaj „od“ aj „do“, alebo nechaj obe neuvedené."
+            elif lo > hi:
+                problem = f"{label}: „od“ musí byť menšie alebo rovnaké ako „do“."
+        if problem:
+            QMessageBox.warning(self, "Vlastný druh", problem)
+            return
+        super().accept()
+
+    def species_row(self):
+        """Riadok pre tabuľku species."""
+        def pair(key):
+            lo, hi = (box.value() for box in self.ranges[key])
+            return (lo, hi) if lo >= 0 else (None, None)
+        return (f"vlastny-{uuid.uuid4().hex[:8]}", self.name.text().strip(), self.latin.text().strip(), "vlastný druh",
+                *pair("temp"), *pair("ph"), *pair("gh"), *pair("kh"), None, None, "Vlastný druh.", "vlastné údaje", 1)
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -597,7 +869,7 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
 
         builders = (self.home_page, self.manual_page, self.scan_page, self.history_page, self.charts_page,
-                    self.settings_page)
+                    self.fish_page, self.settings_page)
         for i, (text, build) in enumerate(zip(NAV, builders)):
             btn = QPushButton(text)
             btn.setMinimumHeight(40)
@@ -624,6 +896,8 @@ class MainWindow(QMainWindow):
                 self.load_history()
             else:
                 self.refresh_chart()
+        elif index == PAGE_FISH:
+            self.load_fish()
         elif index == PAGE_SETTINGS:
             self.load_settings_form()
         self.pages.setCurrentIndex(index)
@@ -644,20 +918,28 @@ class MainWindow(QMainWindow):
         return page
 
     def refresh_home(self):
-        rows = db(f"SELECT date, {COLS} FROM measurements ORDER BY date DESC, id DESC LIMIT 1", fetch=True)
-        if not rows:
+        latest = latest_water()
+        if not latest:
             self.home_label.setText("Zatiaľ nie sú žiadne merania")
             return
-        date, *vals = rows[0]
-        findings = check(dict(zip(KEYS, vals)), get_limits())
+        date, water = latest
+        findings = check(water, get_limits())
         ago = days_ago(date)
         lines = [f"Posledné meranie: {date}" + (f" ({ago})" if ago else ""),
-                 "&nbsp;&nbsp;&nbsp; ".join(f"{p.name} {fmt(v)} {p.unit}".strip() for p, v in zip(PARAMS, vals)), ""]
+                 "&nbsp;&nbsp;&nbsp; ".join(f"{p.name} {fmt(water[p.key])} {p.unit}".strip() for p in PARAMS), ""]
         if all(f.level == "note" for f in findings):
             lines.append("<span style='color:#43a047'>✔ Všetky hodnoty sú v norme</span>")
         for f in findings:
             color, icon = LEVEL_TEXT[f.level]
             lines.append(f"<span style='color:{color}'>{icon} {f.text}" + (f" → {f.hint}" if f.hint else "") + "</span>")
+        stock = get_stock()
+        if stock:  # ryby v akváriu: najviac 4 riadky, zvyšok je na záložke Ryby
+            fish = fish_lines([sp for _, sp, _ in stock], water)
+            lines.append("")
+            for level_, text in fish[:4]:
+                lines.append(f"<span style='color:{FISH_COLORS[level_]}'>🐟 {text}</span>")
+            if len(fish) > 4:
+                lines.append(f"<span style='color:{FISH_COLORS['warn']}'>🐟 …a ďalšie ({len(fish) - 4}), pozri záložku Ryby</span>")
         self.home_label.setText("<br>".join(lines))
 
     # ----- Zadať merania -----
@@ -966,6 +1248,173 @@ class MainWindow(QMainWindow):
         self.chart_stats.setText(
             f"Meraní: {len(values)}   minimum: {min(values):g}{unit}   maximum: {max(values):g}{unit}   "
             f"priemer: {sum(values) / len(values):.2f}{unit}   posledné: {values[-1]:g}{unit} ({points[-1][0]:%d.%m.%Y})")
+
+    # ----- Ryby -----
+    def fish_page(self):
+        page, layout = make_page("Ryby v akváriu")
+        body = QHBoxLayout()
+        left = QVBoxLayout()
+        self.fish_table = QTableWidget(0, 4)
+        self.fish_table.setHorizontalHeaderLabels(["ID", "Druh", "Počet", "Voda"])
+        self.fish_table.setColumnHidden(0, True)
+        self.fish_table.verticalHeader().setVisible(False)
+        self.fish_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.fish_table.horizontalHeader().setStretchLastSection(True)
+        self.fish_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.fish_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.fish_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.fish_table.itemSelectionChanged.connect(self.show_fish_detail)
+        self.fish_table.cellDoubleClicked.connect(lambda *_: self.change_fish_count())
+        left.addWidget(self.fish_table, 1)
+        row = QHBoxLayout()
+        for text, handler in (("➕ Pridať druh", self.add_fish), ("🔢 Zmeniť počet", self.change_fish_count),
+                              ("🗑 Odstrániť", self.remove_fish), ("🆕 Vlastný druh", self.add_custom_fish)):
+            btn = QPushButton(text)
+            btn.setMinimumHeight(35)
+            btn.clicked.connect(handler)
+            row.addWidget(btn)
+        left.addLayout(row)
+        self.fish_summary = QLabel()
+        self.fish_summary.setWordWrap(True)
+        self.fish_summary.setTextFormat(Qt.TextFormat.RichText)
+        left.addWidget(self.fish_summary)
+
+        right = QVBoxLayout()
+        self.fish_image = QLabel("Bez fotky")
+        self.fish_image.setFixedSize(260, 190)
+        self.fish_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.fish_image.setStyleSheet("color: gray; border: 1px solid #888;")
+        self.fish_info = QLabel()
+        self.fish_info.setWordWrap(True)
+        self.fish_info.setTextFormat(Qt.TextFormat.RichText)
+        self.fish_info.setAlignment(Qt.AlignmentFlag.AlignTop)
+        btn_photo = QPushButton("📷 Nastaviť fotku")
+        btn_photo.clicked.connect(self.set_fish_photo)
+        right.addWidget(self.fish_image)
+        right.addWidget(btn_photo)
+        right.addWidget(self.fish_info, 1)
+        body.addLayout(left, 3)
+        body.addLayout(right, 2)
+        layout.addLayout(body)
+        return page
+
+    def load_fish(self):
+        stock, latest = get_stock(), latest_water()
+        water = latest[1] if latest else {}
+        self.fish_table.setRowCount(len(stock))
+        for r, (stock_id, sp, count) in enumerate(stock):
+            issues = species_issues(sp, water)
+            status, color = (("bez merania", None) if not latest else
+                             ("; ".join(issues), FISH_COLORS["warn"]) if issues else ("✔ v poriadku", FISH_COLORS["ok"]))
+            for c, text in enumerate((str(stock_id), sp.name, str(count), status)):
+                item = QTableWidgetItem(text)
+                if c == 3 and color:
+                    item.setForeground(QColor(color))
+                self.fish_table.setItem(r, c, item)
+        lines = [f"<span style='color:{FISH_COLORS[lv]}'>{text}</span>" for lv, text in fish_lines([sp for _, sp, _ in stock], water)]
+        if len(stock) > 1:
+            common = [f"{label} {lo:g} – {hi:g}" for label, lo, hi, _, _ in common_ranges([sp for _, sp, _ in stock]).values() if lo <= hi]
+            if common:
+                lines.insert(0, "Spoločné rozpätie všetkých druhov: " + ", ".join(common))
+        if stock and not latest:
+            lines.append("Zatiaľ nie je žiadne meranie – vodu nie je s čím porovnať.")
+        elif latest:
+            lines.append(f"<small>Podľa merania z {latest[0]}</small>")
+        self.fish_summary.setText("<br>".join(lines) if stock else "Zatiaľ si nepridal žiadny druh. Použi „Pridať druh“.")
+        self.show_fish_detail()
+
+    def selected_fish(self):
+        """(id záznamu, Species) vybraného riadku alebo None."""
+        row = self.fish_table.currentRow()
+        if row < 0:
+            return None
+        stock_id = int(self.fish_table.item(row, 0).text())
+        return next(((sid, sp) for sid, sp, _ in get_stock() if sid == stock_id), None)
+
+    def show_fish_detail(self):
+        chosen = self.selected_fish()
+        if not chosen:
+            self.fish_image.clear()
+            self.fish_image.setText("Bez fotky")
+            self.fish_info.setText("Vyber druh v tabuľke.")
+            return
+        sp = chosen[1]
+        latest = latest_water()
+        path = image_path(sp.id)
+        pixmap = QPixmap(path) if path else QPixmap()
+        if pixmap.isNull():
+            self.fish_image.clear()
+            self.fish_image.setText("Bez fotky")
+        else:
+            self.fish_image.setPixmap(pixmap.scaled(self.fish_image.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                                    Qt.TransformationMode.SmoothTransformation))
+        hard = f"<br>Náročnosť chovu: {sp.difficulty} z 5" if sp.difficulty else ""
+        self.fish_info.setText(
+            f"<b>{sp.name}</b><br><i>{sp.latin}</i>{hard}<br><br>"
+            + "<br>".join(requirement_lines(sp, latest[1] if latest else {}))
+            + f"<br><br><small>{sp.note}<br>Zdroj: {sp.source}</small>")
+
+    def add_fish(self):
+        species = get_species()
+        if not species:
+            QMessageBox.information(self, "Ryby", "Katalóg druhov je prázdny. Pridaj vlastný druh.")
+            return
+        dialog = AddSpeciesDialog(self, species)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        species_id, count = dialog.chosen()
+        have = db("SELECT count FROM stock WHERE species_id = ?", (species_id,), fetch=True)
+        if have:
+            QMessageBox.information(self, "Ryby", f"Tento druh už máš v zozname ({have[0][0]} ks). "
+                                    "Počet zmeníš tlačidlom „Zmeniť počet“.")
+            return
+        db("INSERT INTO stock (species_id, count) VALUES (?, ?)", (species_id, count))
+        self.load_fish()
+
+    def change_fish_count(self):
+        chosen = self.selected_fish()
+        if not chosen:
+            QMessageBox.warning(self, "Chyba", "Najprv vyber druh v tabuľke.")
+            return
+        stock_id, sp = chosen
+        current = db("SELECT count FROM stock WHERE id = ?", (stock_id,), fetch=True)[0][0]
+        count, ok = QInputDialog.getInt(self, "Zmeniť počet", f"Počet kusov ({sp.name}):", current, 1, 9999)
+        if ok:
+            db("UPDATE stock SET count = ? WHERE id = ?", (count, stock_id))
+            self.load_fish()
+
+    def remove_fish(self):
+        chosen = self.selected_fish()
+        if not chosen:
+            QMessageBox.warning(self, "Chyba", "Najprv vyber druh v tabuľke.")
+            return
+        answer = QMessageBox.question(self, "Odstrániť druh", f"Odstrániť {chosen[1].name} zo zoznamu rýb v akváriu?",
+                                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if answer == QMessageBox.StandardButton.Yes:
+            db("DELETE FROM stock WHERE id = ?", (chosen[0],))
+            self.load_fish()
+
+    def add_custom_fish(self):
+        dialog = CustomSpeciesDialog(self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        row = dialog.species_row()
+        db(SPECIES_INSERT, row)
+        db("INSERT INTO stock (species_id, count) VALUES (?, ?)", (row[0], dialog.count.value()))
+        self.load_fish()
+
+    def set_fish_photo(self):
+        chosen = self.selected_fish()
+        if not chosen:
+            QMessageBox.warning(self, "Chyba", "Najprv vyber druh v tabuľke.")
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Vyberte fotku druhu", "", "Obrázky (*.png *.jpg *.jpeg)")
+        if not path:
+            return
+        if not save_species_image(chosen[1].id, path):
+            QMessageBox.warning(self, "Chyba", "Obrázok sa nepodarilo načítať.")
+            return
+        self.show_fish_detail()
 
     # ----- Nastavenia -----
     def settings_page(self):

@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import shutil
 import sqlite3
 import sys
 import time
@@ -15,8 +16,8 @@ from PyQt6.QtCore import QDateTime, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox, QDoubleSpinBox,
-    QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog,
-    QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton, QSizePolicy, QSpinBox, QStackedWidget,
+    QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog,
+    QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QStackedWidget,
     QTableWidget, QTableWidgetItem, QTextEdit, QToolTip, QVBoxLayout, QWidget,
 )
 
@@ -76,6 +77,21 @@ class Limits(NamedTuple):
     hi: float
 
 
+class Aquarium(NamedTuple):
+    id: int
+    name: str
+    liters: float | None  # None = objem nie je zadaný
+
+
+class StockConfig(NamedTuple):
+    cm_ok: float          # cm rýb na liter vody: pohodlná obsádka
+    cm_max: float         # cm rýb na liter vody: najviac
+    cm_margin: float      # tolerancia navyše (cm rýb): ešte len „na hrane“
+    liters_margin: float  # tolerancia objemu akvária (l) voči odporúčaniu obchodov
+
+
+STOCK_DEFAULTS = {"cm_ok": 1.0, "cm_max": 2.0, "cm_margin": 10.0, "liters_margin": 10.0}
+
 # Poradie ako na prúžku Tetra Test 6in1. Predvolené hranice vychádzajú z obalu testu (oblasti „O.K.“,
 # „Water change“, „Use AquaSafe“) a dajú sa zmeniť v Nastaveniach. Stupeň, ktorý parameter nepotrebuje,
 # má rovnakú hodnotu ako „hi“ (potom sa nikdy neuplatní).
@@ -111,7 +127,7 @@ UNSURE_DISTANCE = 45      # väčší rozdiel farby od škály = hodnota je neja
 MIN_GAP = 8               # ak je druhý najbližší stupeň takmer rovnako blízko, hodnota je tiež nejasná
 DARK_LEVEL, BRIGHT_LEVEL, UNEVEN_RATIO = 70, 230, 0.7  # kontrola osvetlenia
 
-FISH_COLORS = {"ok": "#43a047", "warn": "#e65100", "bad": "#c62828"}
+FISH_COLORS = {"ok": "#43a047", "note": "#1e88e5", "warn": "#e65100", "bad": "#c62828", "info": "#757575"}
 LEVEL_ORDER = {"bad": 0, "warn": 1, "note": 2}
 LEVEL_TEXT = {"bad": ("#c62828", "⚠"), "warn": ("#e65100", "⚠"), "note": ("#1e88e5", "ℹ")}   # farba a symbol v texte
 LEVEL_CELL = {"bad": ((200, 60, 60), (255, 255, 255)), "warn": ((240, 150, 50), (0, 0, 0)),
@@ -144,25 +160,64 @@ def db_many(sql, rows):
         conn.commit()
 
 
-def has_measurements():
-    return bool(db("SELECT 1 FROM measurements LIMIT 1", fetch=True))
+def table_columns(table):
+    return [r[1] for r in db(f"PRAGMA table_info({table})", fetch=True)]
+
+
+def backup_database(reason):
+    """Jednorazová záloha súboru databázy pred zmenou jeho štruktúry."""
+    target = os.path.join(DATA_DIR, f"aquarium-zaloha-{reason}.db")
+    if os.path.exists(DB_NAME) and not os.path.exists(target):
+        try:
+            shutil.copy2(DB_NAME, target)
+        except OSError as exc:
+            write_log(f"Zálohu databázy sa nepodarilo vytvoriť: {exc!r}")
+
+
+def get_aquariums():
+    return [Aquarium(*row) for row in db("SELECT id, name, liters FROM aquariums ORDER BY id", fetch=True)]
+
+
+def first_aquarium_id():
+    return db("SELECT MIN(id) FROM aquariums", fetch=True)[0][0]
+
+
+def get_stock_config():
+    return StockConfig(**{key: float(get_setting(f"cfg_{key}", str(default))) for key, default in STOCK_DEFAULTS.items()})
+
+
+def has_measurements(aquarium_id=None):
+    return bool(db("SELECT 1 FROM measurements WHERE aquarium_id = ? LIMIT 1",
+                   (aquarium_id or first_aquarium_id(),), fetch=True))
 
 
 def init_db():
+    db("CREATE TABLE IF NOT EXISTS aquariums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, liters REAL)")
     db("""CREATE TABLE IF NOT EXISTS measurements (
         id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT,
-        ph REAL, kh REAL, gh REAL, no2 REAL, no3 REAL, cl2 REAL, note TEXT)""")
+        ph REAL, kh REAL, gh REAL, no2 REAL, no3 REAL, cl2 REAL, note TEXT, aquarium_id INTEGER DEFAULT 1)""")
     db("""CREATE TABLE IF NOT EXISTS limits (
         key TEXT PRIMARY KEY, min_value REAL, max_value REAL, note_value REAL, warn_value REAL)""")
     db("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
     db("""CREATE TABLE IF NOT EXISTS species (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, latin TEXT, grp TEXT,
         temp_min REAL, temp_max REAL, ph_min REAL, ph_max REAL, gh_min REAL, gh_max REAL, kh_min REAL, kh_max REAL,
-        no3_max REAL, difficulty INTEGER, note TEXT, source TEXT, custom INTEGER DEFAULT 0)""")
-    db("CREATE TABLE IF NOT EXISTS stock (id INTEGER PRIMARY KEY AUTOINCREMENT, species_id TEXT NOT NULL, count INTEGER NOT NULL)")
+        no3_max REAL, difficulty INTEGER, size_cm REAL, min_liters REAL, note TEXT, source TEXT, custom INTEGER DEFAULT 0)""")
+    db("""CREATE TABLE IF NOT EXISTS stock (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, species_id TEXT NOT NULL, count INTEGER NOT NULL, aquarium_id INTEGER DEFAULT 1)""")
+    for table in ("measurements", "stock"):  # databáza zo staršej verzie (jedno akvárium): doplní sa stĺpec akvária
+        if "aquarium_id" not in table_columns(table):
+            if db(f"SELECT 1 FROM {table} LIMIT 1", fetch=True):
+                backup_database("pred-viac-akvariami")
+            db(f"ALTER TABLE {table} ADD COLUMN aquarium_id INTEGER DEFAULT 1")
+    if not db("SELECT 1 FROM aquariums LIMIT 1", fetch=True):
+        db("INSERT INTO aquariums (name, liters) VALUES ('Moje akvárium', NULL)")
+    for col in ("size_cm", "min_liters"):
+        if col not in table_columns("species"):
+            db(f"ALTER TABLE species ADD COLUMN {col} REAL")
     import_catalog()
     for col in ("note_value", "warn_value"):  # databáza zo staršej verzie nemá stupne „zvýšené“
-        if col not in [r[1] for r in db("PRAGMA table_info(limits)", fetch=True)]:
+        if col not in table_columns("limits"):
             db(f"ALTER TABLE limits ADD COLUMN {col} REAL")
     db_many("INSERT OR IGNORE INTO limits (key, min_value, max_value, note_value, warn_value) VALUES (?, ?, ?, ?, ?)",
             [(p.key, p.lo, p.hi, p.note, p.warn) for p in PARAMS])
@@ -272,14 +327,16 @@ class Species(NamedTuple):
     kh: tuple | None
     no3_max: float | None
     difficulty: int | None
+    size_cm: float | None     # dospelá veľkosť (cm), do výpočtu obsádky
+    min_liters: float | None  # minimálny objem akvária podľa obchodov (l)
     note: str
     source: str
     custom: bool
 
 
 SPECIES_COLS = ("id, name, latin, grp, temp_min, temp_max, ph_min, ph_max, gh_min, gh_max, kh_min, kh_max, "
-                "no3_max, difficulty, note, source, custom")
-SPECIES_INSERT = f"INSERT OR IGNORE INTO species ({SPECIES_COLS}) VALUES ({', '.join('?' * 17)})"
+                "no3_max, difficulty, size_cm, min_liters, note, source, custom")
+SPECIES_INSERT = f"INSERT OR IGNORE INTO species ({SPECIES_COLS}) VALUES ({', '.join('?' * 19)})"
 RANGE_CHECKS = (("temp", "teplota"), ("ph", "pH"), ("gh", "GH"), ("kh", "KH"))  # kľúč v Species, názov
 RANGE_UNITS = {"temp": " °C", "ph": "", "gh": " °dGH", "kh": " °dKH"}
 
@@ -290,7 +347,8 @@ def species_values(d):
         value = d.get(key)
         return (value[0], value[1]) if value else (None, None)
     return (d["id"], d["name"], d.get("latin", ""), d.get("grp", ""), *pair("temp"), *pair("ph"), *pair("gh"),
-            *pair("kh"), d.get("no3_max"), d.get("difficulty"), d.get("note", ""), d.get("source", ""), 0)
+            *pair("kh"), d.get("no3_max"), d.get("difficulty"), d.get("size_cm"), d.get("min_liters"),
+            d.get("note", ""), d.get("source", ""), 0)
 
 
 def import_catalog(path=None):
@@ -303,27 +361,34 @@ def import_catalog(path=None):
         write_log(f"Katalóg druhov sa nenačítal: {exc!r}")
         return
     db_many(SPECIES_INSERT, rows)
+    # databáza zo staršej verzie: druhom z katalógu sa doplní veľkosť a objem akvária (len ak ich ešte nemajú)
+    db_many("UPDATE species SET size_cm = ?, min_liters = ?, source = ? "
+            "WHERE id = ? AND custom = 0 AND size_cm IS NULL AND min_liters IS NULL",
+            [(d.get("size_cm"), d.get("min_liters"), d.get("source", ""), d["id"])
+             for d in items if d.get("size_cm") or d.get("min_liters")])
 
 
 def get_species():
     def rng(lo, hi):
         return None if lo is None or hi is None else (lo, hi)
     return {r[0]: Species(r[0], r[1], r[2] or "", r[3] or "", rng(r[4], r[5]), rng(r[6], r[7]), rng(r[8], r[9]),
-                          rng(r[10], r[11]), r[12], r[13], r[14] or "", r[15] or "", bool(r[16]))
+                          rng(r[10], r[11]), r[12], r[13], r[14], r[15], r[16] or "", r[17] or "", bool(r[18]))
             for r in db(f"SELECT {SPECIES_COLS} FROM species", fetch=True)}
 
 
-def get_stock():
+def get_stock(aquarium_id=None):
     """[(id záznamu, Species, počet)] pre druhy v akváriu; druh, ktorý z katalógu zmizol, sa preskočí."""
     species = get_species()
     return [(sid, species[spid], count)
-            for sid, spid, count in db("SELECT id, species_id, count FROM stock ORDER BY id", fetch=True)
+            for sid, spid, count in db("SELECT id, species_id, count FROM stock WHERE aquarium_id = ? ORDER BY id",
+                                       (aquarium_id or first_aquarium_id(),), fetch=True)
             if spid in species]
 
 
-def latest_water():
-    """(dátum, hodnoty) posledného merania alebo None."""
-    rows = db(f"SELECT date, {COLS} FROM measurements ORDER BY date DESC, id DESC LIMIT 1", fetch=True)
+def latest_water(aquarium_id=None):
+    """(dátum, hodnoty) posledného merania v akváriu alebo None."""
+    rows = db(f"SELECT date, {COLS} FROM measurements WHERE aquarium_id = ? ORDER BY date DESC, id DESC LIMIT 1",
+              (aquarium_id or first_aquarium_id(),), fetch=True)
     return (rows[0][0], dict(zip(KEYS, rows[0][1:]))) if rows else None
 
 
@@ -371,6 +436,35 @@ def fish_lines(species_list, water):
     return lines
 
 
+def stocking_lines(entries, liters, cfg):
+    """Obsádka akvária: entries = [(Species, počet)], liters = objem alebo None.
+    Zoznam (stupeň, text), stupeň je "ok", "note", "warn", "bad" alebo "info"."""
+    if not entries:
+        return []
+    if not liters:
+        return [("info", "Objem akvária nie je zadaný (Nastavenia → Akváriá), obsádku nie je s čím porovnať.")]
+    lines = []
+    sized = [(sp, n) for sp, n in entries if sp.size_cm]
+    if sized:
+        total = sum(sp.size_cm * n for sp, n in sized)
+        base = f"Obsádka: {total:g} cm rýb v {liters:g} l ({total / liters:.1f} cm na liter)"
+        if total <= cfg.cm_ok * liters:
+            lines.append(("ok", base + " – v poriadku."))
+        elif total <= cfg.cm_max * liters:
+            lines.append(("note", base + " – plné, ale ešte v norme."))
+        elif total <= cfg.cm_max * liters + cfg.cm_margin:
+            lines.append(("warn", base + " – už je to na hrane."))
+        else:
+            lines.append(("bad", base + " – príliš veľa rýb."))
+    unknown = [sp.name for sp, _ in entries if not sp.size_cm and sp.grp != "krevetka"]
+    if unknown:
+        lines.append(("info", "Veľkosť nie je známa pri: " + ", ".join(unknown) + " (do obsádky sa nezapočítali)."))
+    for sp, _ in entries:
+        if sp.min_liters and liters + cfg.liters_margin < sp.min_liters:
+            lines.append(("warn", f"{sp.name}: obchody odporúčajú akvárium aspoň {sp.min_liters:g} l (máš {liters:g} l)"))
+    return lines
+
+
 def requirement_lines(sp, water):
     """Nároky druhu s aktuálnou hodnotou vody: ["pH: 6 – 8 · teraz 6.4 ⚠", ...]."""
     lines = []
@@ -386,6 +480,10 @@ def requirement_lines(sp, water):
         value = water.get("no3")
         now = "" if value is None else f" · teraz {value:g} {'✔' if value <= sp.no3_max else '⚠'}"
         lines.append(f"NO₃: najviac {sp.no3_max:g} mg/l{now}")
+    if sp.size_cm:
+        lines.append(f"Dospelá veľkosť: {sp.size_cm:g} cm")
+    if sp.min_liters:
+        lines.append(f"Akvárium aspoň: {sp.min_liters:g} l")
     return lines
 
 
@@ -786,9 +884,11 @@ class AddSpeciesDialog(QDialog):
         super().accept()
 
 
-def optional_spin(top):
+def optional_spin(top, decimals=2, step=0.1):
     """Číselné pole, v ktorom minimum znamená „neuvedené“ (hodnota sa potom nekontroluje)."""
     sb = spin(top)
+    sb.setDecimals(decimals)
+    sb.setSingleStep(step)
     sb.setRange(-1.0, top)
     sb.setSpecialValueText("neuvedené")
     sb.setValue(-1.0)
@@ -820,6 +920,9 @@ class CustomSpeciesDialog(QDialog):
                 row.addWidget(box)
             row.addStretch()
             form.addRow(f"{label}:", row)
+        self.size, self.min_liters = optional_spin(100, 1, 1), optional_spin(5000, 0, 10)
+        form.addRow("Dospelá veľkosť (cm):", self.size)
+        form.addRow("Akvárium aspoň (l):", self.min_liters)
         layout.addLayout(form)
         layout.addWidget(QLabel("Parameter, ktorý nepoznáš, nechaj „neuvedené“ – nebude sa kontrolovať."))
         buttons = QDialogButtonBox()
@@ -848,7 +951,41 @@ class CustomSpeciesDialog(QDialog):
             lo, hi = (box.value() for box in self.ranges[key])
             return (lo, hi) if lo >= 0 else (None, None)
         return (f"vlastny-{uuid.uuid4().hex[:8]}", self.name.text().strip(), self.latin.text().strip(), "vlastný druh",
-                *pair("temp"), *pair("ph"), *pair("gh"), *pair("kh"), None, None, "Vlastný druh.", "vlastné údaje", 1)
+                *pair("temp"), *pair("ph"), *pair("gh"), *pair("kh"), None, None,
+                self.size.value() if self.size.value() >= 0 else None,
+                self.min_liters.value() if self.min_liters.value() >= 0 else None, "Vlastný druh.", "vlastné údaje", 1)
+
+
+class AquariumDialog(QDialog):
+    """Názov a objem akvária (objem sa používa pri vyhodnotení obsádky)."""
+
+    def __init__(self, parent, aquarium=None):
+        super().__init__(parent)
+        self.setWindowTitle("Akvárium")
+        self.setMinimumWidth(380)
+        form = QFormLayout(self)
+        self.name = QLineEdit(aquarium.name if aquarium else "")
+        self.liters = optional_spin(5000, 0, 10)
+        if aquarium and aquarium.liters:
+            self.liters.setValue(aquarium.liters)
+        form.addRow("Názov:", self.name)
+        form.addRow("Objem (litre):", self.liters)
+        buttons = QDialogButtonBox()
+        buttons.addButton("Uložiť", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.addButton("Zrušiť", QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def accept(self):
+        if not self.name.text().strip():
+            QMessageBox.warning(self, "Akvárium", "Zadaj názov akvária.")
+            return
+        super().accept()
+
+    def values(self):
+        """(názov, objem alebo None)"""
+        return self.name.text().strip(), (self.liters.value() if self.liters.value() > 0 else None)
 
 
 class MainWindow(QMainWindow):
@@ -858,6 +995,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(900, 600)
         self.camera = self.last_frame = None
         self.last_frame_time = 0.0
+        self.aquarium_id = None  # vybrané akvárium; pri jednom akváriu sa výber vôbec nezobrazuje
         self.deleted = []  # vymazané merania, ktoré sa dajú vrátiť (posledné je na konci)
         init_db()
         self.dark = get_setting("dark_mode") == "1"
@@ -866,6 +1004,10 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         main_layout = QHBoxLayout(central)
         menu = QVBoxLayout()
+        self.aq_label, self.aq_combo = QLabel("Akvárium:"), QComboBox()
+        self.aq_combo.currentIndexChanged.connect(self.on_aquarium_changed)
+        menu.addWidget(self.aq_label)
+        menu.addWidget(self.aq_combo)
         self.pages = QStackedWidget()
 
         builders = (self.home_page, self.manual_page, self.scan_page, self.history_page, self.charts_page,
@@ -880,8 +1022,37 @@ class MainWindow(QMainWindow):
         menu.addStretch()
         main_layout.addLayout(menu, 1)
         main_layout.addWidget(self.pages, 4)
+        self.refresh_aquariums()
         self.apply_theme()
         self.go(PAGE_HOME)
+
+    def refresh_aquariums(self):
+        """Načíta zoznam akvárií do výberu; ten sa zobrazí, až keď je akvárií viac ako jedno."""
+        aquariums = get_aquariums()
+        ids = [a.id for a in aquariums]
+        if self.aquarium_id not in ids:
+            saved = get_setting("last_aquarium")
+            self.aquarium_id = int(saved) if saved.isdigit() and int(saved) in ids else ids[0]
+        self.aq_combo.blockSignals(True)
+        self.aq_combo.clear()
+        for a in aquariums:
+            self.aq_combo.addItem(f"{a.name} ({a.liters:g} l)" if a.liters else a.name, a.id)
+        self.aq_combo.setCurrentIndex(ids.index(self.aquarium_id))
+        self.aq_combo.blockSignals(False)
+        self.aq_label.setVisible(len(aquariums) > 1)
+        self.aq_combo.setVisible(len(aquariums) > 1)
+
+    def on_aquarium_changed(self, index):
+        self.aquarium_id = self.aq_combo.itemData(index)
+        set_setting("last_aquarium", str(self.aquarium_id))
+        self.go(self.pages.currentIndex())
+
+    def current_aquarium(self):
+        return next(a for a in get_aquariums() if a.id == self.aquarium_id)
+
+    def has_deleted(self):
+        """Je v tomto akváriu vymazané meranie, ktoré sa dá vrátiť?"""
+        return any(aquarium_id == self.aquarium_id for _, aquarium_id in self.deleted)
 
     def go(self, index):
         if index != PAGE_SCAN:
@@ -889,11 +1060,12 @@ class MainWindow(QMainWindow):
         if index == PAGE_HOME:
             self.refresh_home()
         elif index in (PAGE_HISTORY, PAGE_CHARTS):
-            if not has_measurements() and not (index == PAGE_HISTORY and self.deleted):  # po vymazaní ide vrátiť späť
-                QMessageBox.information(self, NAV[index], "Zatiaľ nie sú žiadne merania.")
+            if not has_measurements(self.aquarium_id) and not (index == PAGE_HISTORY and self.has_deleted()):
+                QMessageBox.information(self, NAV[index], "Zatiaľ nie sú žiadne merania.")  # po vymazaní ide vrátiť späť
                 return
             if index == PAGE_HISTORY:
                 self.load_history()
+                self.btn_undo.setEnabled(self.has_deleted())
             else:
                 self.refresh_chart()
         elif index == PAGE_FISH:
@@ -914,33 +1086,43 @@ class MainWindow(QMainWindow):
         self.home_label.setTextFormat(Qt.TextFormat.RichText)
         self.home_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.home_label.setStyleSheet("font-size: 18px;")
-        layout.addWidget(self.home_label, 1)
+        scroll = QScrollArea()  # pri viacerých akváriách sa dá posúvať
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(self.home_label)
+        layout.addWidget(scroll, 1)
         return page
 
     def refresh_home(self):
-        latest = latest_water()
+        aquariums, cfg = get_aquariums(), get_stock_config()
+        self.home_label.setText("<hr>".join(self.home_section(a, len(aquariums) > 1, cfg) for a in aquariums))
+
+    def home_section(self, aquarium, show_name, cfg):
+        """Stav jedného akvária: posledné meranie, hodnoty mimo hraníc, ryby a obsádka."""
+        lines = [f"<b>{aquarium.name}</b>" + (f" ({aquarium.liters:g} l)" if aquarium.liters else "")] if show_name else []
+        latest, water = latest_water(aquarium.id), {}
         if not latest:
-            self.home_label.setText("Zatiaľ nie sú žiadne merania")
-            return
-        date, water = latest
-        findings = check(water, get_limits())
-        ago = days_ago(date)
-        lines = [f"Posledné meranie: {date}" + (f" ({ago})" if ago else ""),
-                 "&nbsp;&nbsp;&nbsp; ".join(f"{p.name} {fmt(water[p.key])} {p.unit}".strip() for p in PARAMS), ""]
-        if all(f.level == "note" for f in findings):
-            lines.append("<span style='color:#43a047'>✔ Všetky hodnoty sú v norme</span>")
-        for f in findings:
-            color, icon = LEVEL_TEXT[f.level]
-            lines.append(f"<span style='color:{color}'>{icon} {f.text}" + (f" → {f.hint}" if f.hint else "") + "</span>")
-        stock = get_stock()
-        if stock:  # ryby v akváriu: najviac 4 riadky, zvyšok je na záložke Ryby
-            fish = fish_lines([sp for _, sp, _ in stock], water)
+            lines.append("Zatiaľ nie sú žiadne merania")
+        else:
+            date, water = latest
+            findings = check(water, get_limits())
+            ago = days_ago(date)
+            lines += [f"Posledné meranie: {date}" + (f" ({ago})" if ago else ""),
+                      "&nbsp;&nbsp;&nbsp; ".join(f"{p.name} {fmt(water[p.key])} {p.unit}".strip() for p in PARAMS), ""]
+            if all(f.level == "note" for f in findings):
+                lines.append("<span style='color:#43a047'>✔ Všetky hodnoty sú v norme</span>")
+            for f in findings:
+                color, icon = LEVEL_TEXT[f.level]
+                lines.append(f"<span style='color:{color}'>{icon} {f.text}" + (f" → {f.hint}" if f.hint else "") + "</span>")
+        stock = get_stock(aquarium.id)
+        if stock:  # ryby a obsádka: najviac 4 riadky, zvyšok je na záložke Ryby
+            extra = [("🐟", lv, text) for lv, text in fish_lines([sp for _, sp, _ in stock], water)]
+            extra += [("📏", lv, text) for lv, text in stocking_lines([(sp, n) for _, sp, n in stock], aquarium.liters, cfg)]
             lines.append("")
-            for level_, text in fish[:4]:
-                lines.append(f"<span style='color:{FISH_COLORS[level_]}'>🐟 {text}</span>")
-            if len(fish) > 4:
-                lines.append(f"<span style='color:{FISH_COLORS['warn']}'>🐟 …a ďalšie ({len(fish) - 4}), pozri záložku Ryby</span>")
-        self.home_label.setText("<br>".join(lines))
+            lines += [f"<span style='color:{FISH_COLORS[lv]}'>{icon} {text}</span>" for icon, lv, text in extra[:4]]
+            if len(extra) > 4:
+                lines.append(f"<span style='color:{FISH_COLORS['warn']}'>🐟 …a ďalšie ({len(extra) - 4}), pozri záložku Ryby</span>")
+        return "<br>".join(lines)
 
     # ----- Zadať merania -----
     def manual_page(self):
@@ -958,12 +1140,13 @@ class MainWindow(QMainWindow):
         findings = check(values, get_limits())
         if not confirm_out_of_range(self, findings):
             return
-        placeholders = ", ".join("?" * (len(PARAMS) + 2))
-        db(f"INSERT INTO measurements (date, {COLS}, note) VALUES ({placeholders})",
-           (self.form.date_text(), *(values[k] for k in KEYS), self.form.note.toPlainText()))
+        placeholders = ", ".join("?" * (len(PARAMS) + 3))
+        db(f"INSERT INTO measurements (aquarium_id, date, {COLS}, note) VALUES ({placeholders})",
+           (self.aquarium_id, self.form.date_text(), *(values[k] for k in KEYS), self.form.note.toPlainText()))
         self.form.reset()
         soft = [f"• {f.text}" + (f" → {f.hint}" if f.hint else "") for f in findings if f.level != "bad"]
-        QMessageBox.information(self, "Uložené", "Meranie bolo uložené do databázy."
+        where = f" (akvárium {self.current_aquarium().name})" if self.aq_combo.count() > 1 else ""
+        QMessageBox.information(self, "Uložené", f"Meranie bolo uložené do databázy{where}."
                                 + ("\n\nPozor:\n" + "\n".join(soft) if soft else ""))
 
     # ----- Skenovať test (kamera alebo fotka) -----
@@ -1132,7 +1315,8 @@ class MainWindow(QMainWindow):
         return page
 
     def load_history(self):
-        rows = db(f"SELECT id, date, {COLS}, note FROM measurements ORDER BY date DESC, id DESC", fetch=True)
+        rows = db(f"SELECT id, date, {COLS}, note FROM measurements WHERE aquarium_id = ? ORDER BY date DESC, id DESC",
+                  (self.aquarium_id,), fetch=True)
         limits = get_limits()
         self.table.setUpdatesEnabled(False)  # bez prekresľovania po každej bunke je plnenie rýchlejšie
         self.table.setRowCount(len(rows))
@@ -1185,18 +1369,20 @@ class MainWindow(QMainWindow):
             self, "Potvrdenie vymazania", f"Naozaj chceš vymazať meranie z {record[1]}?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if answer == QMessageBox.StandardButton.Yes:
-            self.deleted.append(record)
+            self.deleted.append((record, self.aquarium_id))
             db("DELETE FROM measurements WHERE id = ?", (measurement_id,))
             self.load_history()
             self.btn_undo.setEnabled(True)
 
     def undo_delete(self):
-        if not self.deleted:
+        index = next((i for i in range(len(self.deleted) - 1, -1, -1) if self.deleted[i][1] == self.aquarium_id), None)
+        if index is None:
             return
-        placeholders = ", ".join("?" * (len(PARAMS) + 3))
-        db(f"INSERT INTO measurements (id, date, {COLS}, note) VALUES ({placeholders})", self.deleted.pop())
+        record, aquarium_id = self.deleted.pop(index)
+        placeholders = ", ".join("?" * (len(PARAMS) + 4))
+        db(f"INSERT INTO measurements (id, date, {COLS}, note, aquarium_id) VALUES ({placeholders})", (*record, aquarium_id))
         self.load_history()
-        self.btn_undo.setEnabled(bool(self.deleted))
+        self.btn_undo.setEnabled(self.has_deleted())
 
     # ----- Grafy -----
     def charts_page(self):
@@ -1230,10 +1416,10 @@ class MainWindow(QMainWindow):
     def refresh_chart(self):
         key, days = self.chart_param.currentData(), self.chart_period.currentData()
         param = next(p for p in PARAMS if p.key == key)
-        sql, args = f"SELECT date, {key} FROM measurements WHERE {key} IS NOT NULL", ()
+        sql, args = f"SELECT date, {key} FROM measurements WHERE {key} IS NOT NULL AND aquarium_id = ?", (self.aquarium_id,)
         if days:
             sql += " AND date >= ?"
-            args = ((datetime.now() - timedelta(days=days)).strftime(DATE_FMT),)
+            args += ((datetime.now() - timedelta(days=days)).strftime(DATE_FMT),)
         points = []
         for date, value in db(sql + " ORDER BY date", args, fetch=True):
             try:
@@ -1299,7 +1485,8 @@ class MainWindow(QMainWindow):
         return page
 
     def load_fish(self):
-        stock, latest = get_stock(), latest_water()
+        aquarium, cfg = self.current_aquarium(), get_stock_config()
+        stock, latest = get_stock(self.aquarium_id), latest_water(self.aquarium_id)
         water = latest[1] if latest else {}
         self.fish_table.setRowCount(len(stock))
         for r, (stock_id, sp, count) in enumerate(stock):
@@ -1312,6 +1499,8 @@ class MainWindow(QMainWindow):
                     item.setForeground(QColor(color))
                 self.fish_table.setItem(r, c, item)
         lines = [f"<span style='color:{FISH_COLORS[lv]}'>{text}</span>" for lv, text in fish_lines([sp for _, sp, _ in stock], water)]
+        lines += [f"<span style='color:{FISH_COLORS[lv]}'>{text}</span>"
+                  for lv, text in stocking_lines([(sp, n) for _, sp, n in stock], aquarium.liters, cfg)]
         if len(stock) > 1:
             common = [f"{label} {lo:g} – {hi:g}" for label, lo, hi, _, _ in common_ranges([sp for _, sp, _ in stock]).values() if lo <= hi]
             if common:
@@ -1329,7 +1518,7 @@ class MainWindow(QMainWindow):
         if row < 0:
             return None
         stock_id = int(self.fish_table.item(row, 0).text())
-        return next(((sid, sp) for sid, sp, _ in get_stock() if sid == stock_id), None)
+        return next(((sid, sp) for sid, sp, _ in get_stock(self.aquarium_id) if sid == stock_id), None)
 
     def show_fish_detail(self):
         chosen = self.selected_fish()
@@ -1363,12 +1552,12 @@ class MainWindow(QMainWindow):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         species_id, count = dialog.chosen()
-        have = db("SELECT count FROM stock WHERE species_id = ?", (species_id,), fetch=True)
+        have = db("SELECT count FROM stock WHERE species_id = ? AND aquarium_id = ?", (species_id, self.aquarium_id), fetch=True)
         if have:
             QMessageBox.information(self, "Ryby", f"Tento druh už máš v zozname ({have[0][0]} ks). "
                                     "Počet zmeníš tlačidlom „Zmeniť počet“.")
             return
-        db("INSERT INTO stock (species_id, count) VALUES (?, ?)", (species_id, count))
+        db("INSERT INTO stock (species_id, count, aquarium_id) VALUES (?, ?, ?)", (species_id, count, self.aquarium_id))
         self.load_fish()
 
     def change_fish_count(self):
@@ -1400,7 +1589,7 @@ class MainWindow(QMainWindow):
             return
         row = dialog.species_row()
         db(SPECIES_INSERT, row)
-        db("INSERT INTO stock (species_id, count) VALUES (?, ?)", (row[0], dialog.count.value()))
+        db("INSERT INTO stock (species_id, count, aquarium_id) VALUES (?, ?, ?)", (row[0], dialog.count.value(), self.aquarium_id))
         self.load_fish()
 
     def set_fish_photo(self):
@@ -1420,6 +1609,29 @@ class MainWindow(QMainWindow):
     def settings_page(self):
         page, layout = make_page("Nastavenia")
 
+        aq_group = QGroupBox("Akváriá")
+        aq_layout = QVBoxLayout(aq_group)
+        self.aq_table = QTableWidget(0, 3)
+        self.aq_table.setHorizontalHeaderLabels(["ID", "Názov", "Objem"])
+        self.aq_table.setColumnHidden(0, True)
+        self.aq_table.verticalHeader().setVisible(False)
+        self.aq_table.horizontalHeader().setStretchLastSection(True)
+        self.aq_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.aq_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.aq_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.aq_table.setMaximumHeight(130)
+        self.aq_table.setColumnWidth(1, 280)
+        self.aq_table.cellDoubleClicked.connect(lambda *_: self.edit_aquarium())
+        aq_layout.addWidget(self.aq_table)
+        row = QHBoxLayout()
+        for text, handler in (("➕ Pridať akvárium", self.add_aquarium), ("✏ Upraviť", self.edit_aquarium),
+                              ("🗑 Odstrániť", self.remove_aquarium)):
+            btn = QPushButton(text)
+            btn.clicked.connect(handler)
+            row.addWidget(btn)
+        aq_layout.addLayout(row)
+        layout.addWidget(aq_group)
+
         look = QGroupBox("Vzhľad")
         look_layout = QVBoxLayout(look)
         self.btn_theme = QPushButton()
@@ -1433,6 +1645,25 @@ class MainWindow(QMainWindow):
         look_layout.addWidget(hint)
         look_layout.addWidget(btn_prefs)
         layout.addWidget(look)
+
+        stocking = QGroupBox("Obsádka (cm rýb na liter vody)")
+        stocking_layout = QVBoxLayout(stocking)
+        explain_stock = QLabel(
+            "Počíta sa súčet dospelých dĺžok rýb voči objemu akvária. Do „pohodlne“ je obsádka v poriadku, do „najviac“ "
+            "je plné, ale ešte v norme, s toleranciou už je to na hrane a nad ňou je príliš veľa rýb. Tolerancia objemu: "
+            "ak obchod odporúča druhu 60 l a máš 50 l, pri 10 l je to ešte v poriadku.")
+        explain_stock.setWordWrap(True)
+        stocking_layout.addWidget(explain_stock)
+        stock_form = QFormLayout()
+        self.cfg_inputs = {key: spin(top) for key, top in (("cm_ok", 10), ("cm_max", 10), ("cm_margin", 1000), ("liters_margin", 500))}
+        for label, key in (("Pohodlne do (cm na liter):", "cm_ok"), ("Najviac (cm na liter):", "cm_max"),
+                           ("Tolerancia navyše (cm rýb):", "cm_margin"), ("Tolerancia objemu akvária (l):", "liters_margin")):
+            stock_form.addRow(label, self.cfg_inputs[key])
+        stocking_layout.addLayout(stock_form)
+        btn_stocking = QPushButton("Uložiť obsádku")
+        btn_stocking.clicked.connect(self.save_stock_config)
+        stocking_layout.addWidget(btn_stocking)
+        layout.addWidget(stocking)
 
         limits = QGroupBox("Hranice hodnôt (kedy appka upozorní)")
         limits_layout = QVBoxLayout(limits)
@@ -1458,12 +1689,82 @@ class MainWindow(QMainWindow):
         limits_layout.addWidget(btn_limits)
         layout.addWidget(limits)
         layout.addStretch()
-        return page
+        scroll = QScrollArea()  # stránka je dlhá, preto sa dá posúvať
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(page)
+        return scroll
 
     def load_settings_form(self):
         for key, lim in get_limits().items():
             for name, box in self.limit_inputs[key].items():
                 box.setValue(getattr(lim, name))
+        for key, value in get_stock_config()._asdict().items():
+            self.cfg_inputs[key].setValue(value)
+        self.load_aquariums_table()
+
+    def load_aquariums_table(self):
+        aquariums = get_aquariums()
+        self.aq_table.setRowCount(len(aquariums))
+        for r, a in enumerate(aquariums):
+            for c, text in enumerate((str(a.id), a.name, f"{a.liters:g} l" if a.liters else "neuvedený")):
+                self.aq_table.setItem(r, c, QTableWidgetItem(text))
+
+    def selected_aquarium(self):
+        row = self.aq_table.currentRow()
+        if row < 0:
+            QMessageBox.warning(self, "Chyba", "Najprv vyber akvárium v tabuľke.")
+            return None
+        aquarium_id = int(self.aq_table.item(row, 0).text())
+        return next(a for a in get_aquariums() if a.id == aquarium_id)
+
+    def after_aquariums_changed(self):
+        self.refresh_aquariums()
+        self.load_aquariums_table()
+
+    def add_aquarium(self):
+        dialog = AquariumDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            db("INSERT INTO aquariums (name, liters) VALUES (?, ?)", dialog.values())
+            self.after_aquariums_changed()
+
+    def edit_aquarium(self):
+        aquarium = self.selected_aquarium()
+        if aquarium is None:
+            return
+        dialog = AquariumDialog(self, aquarium)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            db("UPDATE aquariums SET name = ?, liters = ? WHERE id = ?", (*dialog.values(), aquarium.id))
+            self.after_aquariums_changed()
+
+    def remove_aquarium(self):
+        aquarium = self.selected_aquarium()
+        if aquarium is None:
+            return
+        if len(get_aquariums()) <= 1:
+            QMessageBox.warning(self, "Akvárium", "Posledné akvárium sa nedá odstrániť.")
+            return
+        counts = [db(f"SELECT count(*) FROM {table} WHERE aquarium_id = ?", (aquarium.id,), fetch=True)[0][0]
+                  for table in ("measurements", "stock")]
+        answer = QMessageBox.question(
+            self, "Odstrániť akvárium",
+            f"Odstrániť akvárium {aquarium.name}? Vymaže sa aj {counts[0]} meraní a {counts[1]} druhov v zozname. "
+            "Tento krok sa nedá vrátiť.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if answer == QMessageBox.StandardButton.Yes:
+            for table in ("measurements", "stock"):
+                db(f"DELETE FROM {table} WHERE aquarium_id = ?", (aquarium.id,))
+            db("DELETE FROM aquariums WHERE id = ?", (aquarium.id,))
+            self.deleted = [d for d in self.deleted if d[1] != aquarium.id]
+            self.after_aquariums_changed()
+
+    def save_stock_config(self):
+        values = {key: box.value() for key, box in self.cfg_inputs.items()}
+        if values["cm_ok"] > values["cm_max"]:
+            QMessageBox.warning(self, "Obsádka", "„Pohodlne do“ nesmie byť väčšie ako „Najviac“.")
+            return
+        for key, value in values.items():
+            set_setting(f"cfg_{key}", str(value))
+        QMessageBox.information(self, "Uložené", "Nastavenia obsádky boli uložené.")
 
     def apply_theme(self):
         self.setStyleSheet(DARK_STYLE if self.dark else "")

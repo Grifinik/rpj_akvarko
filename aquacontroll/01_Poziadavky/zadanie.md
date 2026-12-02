@@ -13,33 +13,37 @@ Kvalitu vody v akváriu (NO₂, NO₃, GH, KH, pH, Cl₂) sa dnes sleduje ručne
 ## Ciele
 
 1. Ukladať merania (ručné aj automatické) do jednej databázy.
-2. Zobrazovať aktuálny stav a históriu meraní, neskôr aj grafy.
+2. Zobrazovať aktuálny stav, históriu meraní a grafy.
 3. Upozorniť používateľa, keď je hodnota príliš nízka alebo príliš vysoká.
 4. Používať lacné komponenty a vlastný server, aby bolo riešenie cenovo dostupné.
 
 ## Hybridný prístup k meraniu
 
-- **Automaticky (plánované):** teplota, pH, EC/TDS a zákal zo senzorov pripojených k ESP32.
-- **Ručne:** NO₂, NO₃, GH, KH a Cl₂ sa merajú testom a zadávajú sa do aplikácie, pretože ich lacné nepretržité meranie nie je jednoduché. Všetky hodnoty sa ukladajú do tej istej databázy.
+- **Automaticky:** teplota zo sondy DS18B20 pripojenej k ESP32 (hotové). pH, EC/TDS a zákal sú plánované – aplikácia už prijme ďalšie hodnoty, chýbajú senzory.
+- **Ručne alebo skenovaním:** NO₂, NO₃, GH, KH, pH a Cl₂ sa merajú testovacím prúžkom a zadávajú sa do aplikácie, prípadne sa naskenujú kamerou. Ich lacné nepretržité meranie nie je jednoduché.
+- Všetky hodnoty sú v tej istej databáze; hodnoty zo senzorov sa ukladajú po úsekoch, aby databáza zbytočne nerástla.
 
 ## Fázy projektu
 
 | Fáza | Obsah | Stav |
 |---|---|---|
 | 1 | Desktopová aplikácia (Python, PyQt6, SQLite): ručné zadávanie, história, upozornenia, nastaviteľné hranice | **Hotové (v1.0)** |
-| 2 | Import fotky testovacieho prúžku a rozpoznanie farieb (OpenCV); používateľ hodnoty pred uložením skontroluje | Plánované |
-| 3 | Server (REST API a databáza) a príjem meraní z ESP32 so senzormi | Plánované |
-| ďalej | Grafy a filtrovanie histórie, databáza rýb a porovnanie parametrov vody s nárokmi chovaných rýb | Plánované |
+| 2 | Skenovanie testovacieho prúžku kamerou alebo z fotky; používateľ hodnoty pred uložením skontroluje | **Hotové (v2.0)** |
+| 3 | Server a príjem meraní z ESP32 so senzorom teploty, ukladanie po úsekoch | **Hotové (v2.0)** – server beží v aplikácii, len v miestnej sieti |
+| 4 | Grafy, viac akvárií, databáza rýb a porovnanie vody s nárokmi rýb, obsádka, farebné témy | **Hotové (v2.0)** |
+| ďalej | Export do CSV, ďalšie senzory (pH, TDS), notifikácie, prístup cez internet | Plánované |
 
-## Rozsah verzie 1.0
+## Rozsah verzie 2.0
 
-Verzia 1.0 je lokálna desktopová aplikácia bez servera. Podrobný stav jednotlivých požiadaviek je v súboroch `funkcionalne-poziadavky.xlsx` a `nefunkcionalne-poziadavky.xlsx`.
+Verzia 2.0 je lokálna desktopová aplikácia so zabudovaným HTTP serverom pre ESP32 (miestna sieť, token). Podrobný stav jednotlivých požiadaviek je v súboroch `funkcionalne-poziadavky.xlsx` a `nefunkcionalne-poziadavky.xlsx`.
 
 ## Technológie
 
-- Aplikácia: Python, PyQt6, SQLite
-- Plánované: OpenCV (fotka), matplotlib (grafy), server v Pythone (napr. FastAPI), ESP32 so senzormi
+- Aplikácia: Python, PyQt6 (rozhranie, grafy cez QPainter, kamera cez QtMultimedia), SQLite
+- Server: `http.server` zo štandardnej knižnice Pythonu (POST /ingest, JSON)
+- Zariadenie: ESP32, sonda DS18B20, Arduino (knižnice OneWire, DallasTemperature)
+- Plánované: HTTPS, ďalšie senzory
 
 ## Výstupy projektu
 
-Priečinok `aquacontroll` obsahuje požiadavky, analýzu (roly a use cases), návrh (ER diagram, schéma databázy, návrh rozhraní), implementáciu, testovanie a dokumentáciu (inštalačná a používateľská príručka).
+Priečinok `aquacontroll` obsahuje požiadavky, analýzu (roly a use cases), návrh (ER diagram, schéma databázy, návrh rozhraní a formát dát zo snímačov), implementáciu (aplikácia a firmvér ESP32), testovanie, dokumentáciu (inštalačná a používateľská príručka) a prezentáciu.

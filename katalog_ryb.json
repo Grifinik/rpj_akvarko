@@ -1,299 +1,893 @@
 {
- "verzia": 2,
- "poznamka": "Orientačné rozpätia parametrov vody. Každý druh má uvedený zdroj. Hodnoty over pred nákupom zvierat. Veľkosť = horná hodnota rozpätia zo zdroja; minimálny objem akvária je odporúčanie obchodov. Pri druhoch bez týchto údajov sa obsádka nepočíta.",
- "druhy": [
-  {
-   "id": "betta-splendens",
-   "name": "Bojovnica pestrá",
-   "latin": "Betta splendens",
-   "grp": "ryba",
-   "temp": [
-    24,
-    30
-   ],
-   "ph": [
-    6,
-    8
-   ],
-   "gh": [
-    5,
-    22
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 1,
-   "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: worldofwater.com/content/aquarium/HTML/files/assets/basic-html/page20.html",
-   "size_cm": 5,
-   "min_liters": 15
-  },
-  {
-   "id": "macropodus-opercularis",
-   "name": "Rájovec dlhoplutvý",
-   "latin": "Macropodus opercularis",
-   "grp": "ryba",
-   "temp": [
-    15,
-    22
-   ],
-   "ph": [
-    6,
-    7.5
-   ],
-   "gh": [
-    5,
-    25
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 1,
-   "note": "Zdroj uvádza chladnejšie rozpätie teploty (15 – 22 °C). Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf)"
-  },
-  {
-   "id": "poecilia-reticulata",
-   "name": "Živorodka dúhová (gupka)",
-   "latin": "Poecilia reticulata",
-   "grp": "ryba",
-   "temp": [
-    22,
-    27
-   ],
-   "ph": [
-    6,
-    8
-   ],
-   "gh": [
-    3,
-    25
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 1,
-   "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get; vetsend.co.uk/top-10-aquarium-fish",
-   "size_cm": 6,
-   "min_liters": 60
-  },
-  {
-   "id": "xiphophorus-helleri",
-   "name": "Mečovka mexická",
-   "latin": "Xiphophorus helleri",
-   "grp": "ryba",
-   "temp": [
-    21,
-    27
-   ],
-   "ph": [
-    7,
-    8
-   ],
-   "gh": [
-    6,
-    20
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 1,
-   "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf)"
-  },
-  {
-   "id": "poecilia-velifera",
-   "name": "Živorodka veľkoplutvá",
-   "latin": "Poecilia velifera",
-   "grp": "ryba",
-   "temp": [
-    25,
-    28
-   ],
-   "ph": [
-    7,
-    7.5
-   ],
-   "gh": [
-    13,
-    20
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 3,
-   "note": "Potrebuje tvrdšiu vodu než väčšina druhov. Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf)"
-  },
-  {
-   "id": "ancistrus-sp",
-   "name": "Krunierovec (Ancistrus)",
-   "latin": "Ancistrus sp.",
-   "grp": "ryba",
-   "temp": [
-    21,
-    30
-   ],
-   "ph": [
-    6.5,
-    7.5
-   ],
-   "gh": [
-    2,
-    19
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 1,
-   "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get; worldofwater.com/content/aquarium/HTML/files/assets/basic-html/page20.html",
-   "size_cm": 15,
-   "min_liters": 90
-  },
-  {
-   "id": "corydoras-paleatus",
-   "name": "Pancierniček škvrnitý",
-   "latin": "Corydoras paleatus",
-   "grp": "ryba",
-   "temp": [
-    20,
-    24
-   ],
-   "ph": [
-    6,
-    7
-   ],
-   "gh": [
-    5,
-    19
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 2,
-   "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get",
-   "size_cm": 7,
-   "min_liters": 75
-  },
-  {
-   "id": "paracheirodon-innesi",
-   "name": "Tetra neónová (neónka)",
-   "latin": "Paracheirodon innesi",
-   "grp": "ryba",
-   "temp": [
-    20,
-    26
-   ],
-   "ph": [
-    6,
-    7.5
-   ],
-   "gh": [
-    3,
-    12
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 2,
-   "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get; vetsend.co.uk/top-10-aquarium-fish",
-   "size_cm": 4,
-   "min_liters": 60
-  },
-  {
-   "id": "trigonostigma-heteromorpha",
-   "name": "Razbora klinoškvrnná",
-   "latin": "Trigonostigma heteromorpha",
-   "grp": "ryba",
-   "temp": [
-    22,
-    28
-   ],
-   "ph": [
-    6.5,
-    7.5
-   ],
-   "gh": [
-    3,
-    15
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 1,
-   "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get",
-   "size_cm": 5,
-   "min_liters": 60
-  },
-  {
-   "id": "symphysodon-sp",
-   "name": "Terčovec (diskus)",
-   "latin": "Symphysodon sp.",
-   "grp": "ryba",
-   "temp": [
-    28,
-    30
-   ],
-   "ph": [
-    5.5,
-    6
-   ],
-   "gh": [
-    3,
-    5
-   ],
-   "kh": null,
-   "no3_max": null,
-   "difficulty": 3,
-   "note": "Zdroj uvádza veľmi úzke rozpätie parametrov. Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
-   "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: vetsend.co.uk/top-10-aquarium-fish",
-   "size_cm": 15,
-   "min_liters": 250
-  },
-  {
-   "id": "neocaridina-davidi",
-   "name": "Krevetka Neocaridina (cherry)",
-   "latin": "Neocaridina davidi",
-   "grp": "krevetka",
-   "temp": [
-    21,
-    26
-   ],
-   "ph": [
-    5,
-    8
-   ],
-   "gh": [
-    3,
-    15
-   ],
-   "kh": [
-    0,
-    12
-   ],
-   "no3_max": 20,
-   "difficulty": null,
-   "note": "Znáša široké rozpätie, rozhoduje stabilita. Bežne udávané ideálne hodnoty sú užšie (GH 6 – 9, KH 2 – 4, pH 7,0 – 7,5).",
-   "source": "2HR Aquarist: Red cherry shrimp care guide (2hraquarist.com/blogs/beginners-planted-tank-101/red-cherry-shrimp-care-guide); dusičnany: tropicflow.com/pages/freshwater-shrimp-water-parameters"
-  },
-  {
-   "id": "caridina-cantonensis",
-   "name": "Krevetka Caridina (crystal red / black)",
-   "latin": "Caridina cantonensis",
-   "grp": "krevetka",
-   "temp": null,
-   "ph": [
-    5.5,
-    7.5
-   ],
-   "gh": [
-    4,
-    8
-   ],
-   "kh": [
-    0,
-    4
-   ],
-   "no3_max": 10,
-   "difficulty": null,
-   "note": "Citlivejšia než Neocaridina; zdroj neuvádza teplotu, preto sa nekontroluje.",
-   "source": "2HR Aquarist: Keeping dwarf shrimp in planted tanks (2hraquarist.com/blogs/freshwater-fish-and-livestock/keeping-dwarf-shrimp-in-planted-tanks); dusičnany: tropicflow.com/pages/freshwater-shrimp-water-parameters"
-  }
- ]
+  "verzia": 3,
+  "poznamka": "Orientačné rozpätia parametrov vody. Každý druh má uvedený zdroj. Hodnoty over pred nákupom zvierat. Veľkosť = horná hodnota zo zdroja (pri Seriously Fish štandardná dĺžka bez chvosta); minimálny objem akvária je odporúčanie zdroja (pri Seriously Fish odvodené z rozmerov dna pri výške 30 cm). Pri druhoch bez týchto údajov sa obsádka nepočíta.",
+  "druhy": [
+    {
+      "id": "betta-splendens",
+      "name": "Bojovnica pestrá",
+      "latin": "Betta splendens",
+      "grp": "ryba",
+      "temp": [
+        24,
+        30
+      ],
+      "ph": [
+        6,
+        8
+      ],
+      "gh": [
+        5,
+        22
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 1,
+      "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: worldofwater.com/content/aquarium/HTML/files/assets/basic-html/page20.html",
+      "size_cm": 5,
+      "min_liters": 15
+    },
+    {
+      "id": "macropodus-opercularis",
+      "name": "Rájovec dlhoplutvý",
+      "latin": "Macropodus opercularis",
+      "grp": "ryba",
+      "temp": [
+        15,
+        22
+      ],
+      "ph": [
+        6,
+        7.5
+      ],
+      "gh": [
+        5,
+        25
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 1,
+      "note": "Zdroj uvádza chladnejšie rozpätie teploty (15 – 22 °C). Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf)"
+    },
+    {
+      "id": "poecilia-reticulata",
+      "name": "Živorodka dúhová (gupka)",
+      "latin": "Poecilia reticulata",
+      "grp": "ryba",
+      "temp": [
+        22,
+        27
+      ],
+      "ph": [
+        6,
+        8
+      ],
+      "gh": [
+        3,
+        25
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 1,
+      "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get; vetsend.co.uk/top-10-aquarium-fish",
+      "size_cm": 6,
+      "min_liters": 60
+    },
+    {
+      "id": "xiphophorus-helleri",
+      "name": "Mečovka mexická",
+      "latin": "Xiphophorus helleri",
+      "grp": "ryba",
+      "temp": [
+        21,
+        27
+      ],
+      "ph": [
+        7,
+        8
+      ],
+      "gh": [
+        6,
+        20
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 1,
+      "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf)"
+    },
+    {
+      "id": "poecilia-velifera",
+      "name": "Živorodka veľkoplutvá",
+      "latin": "Poecilia velifera",
+      "grp": "ryba",
+      "temp": [
+        25,
+        28
+      ],
+      "ph": [
+        7,
+        7.5
+      ],
+      "gh": [
+        13,
+        20
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 3,
+      "note": "Potrebuje tvrdšiu vodu než väčšina druhov. Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf)"
+    },
+    {
+      "id": "ancistrus-sp",
+      "name": "Krunierovec (Ancistrus)",
+      "latin": "Ancistrus sp.",
+      "grp": "ryba",
+      "temp": [
+        21,
+        30
+      ],
+      "ph": [
+        6.5,
+        7.5
+      ],
+      "gh": [
+        2,
+        19
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 1,
+      "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get; worldofwater.com/content/aquarium/HTML/files/assets/basic-html/page20.html",
+      "size_cm": 15,
+      "min_liters": 90
+    },
+    {
+      "id": "corydoras-paleatus",
+      "name": "Pancierniček škvrnitý",
+      "latin": "Corydoras paleatus",
+      "grp": "ryba",
+      "temp": [
+        20,
+        24
+      ],
+      "ph": [
+        6,
+        7
+      ],
+      "gh": [
+        5,
+        19
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 2,
+      "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get",
+      "size_cm": 7,
+      "min_liters": 75
+    },
+    {
+      "id": "paracheirodon-innesi",
+      "name": "Tetra neónová (neónka)",
+      "latin": "Paracheirodon innesi",
+      "grp": "ryba",
+      "temp": [
+        20,
+        26
+      ],
+      "ph": [
+        6,
+        7.5
+      ],
+      "gh": [
+        3,
+        12
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 2,
+      "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get; vetsend.co.uk/top-10-aquarium-fish",
+      "size_cm": 4,
+      "min_liters": 60
+    },
+    {
+      "id": "trigonostigma-heteromorpha",
+      "name": "Razbora klinoškvrnná",
+      "latin": "Trigonostigma heteromorpha",
+      "grp": "ryba",
+      "temp": [
+        22,
+        28
+      ],
+      "ph": [
+        6.5,
+        7.5
+      ],
+      "gh": [
+        3,
+        15
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 1,
+      "note": "Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: charterhouse-aquatics.com/blogs/help-guides/freshwater-fish-size-guide-how-big-do-popular-aquarium-fish-really-get",
+      "size_cm": 5,
+      "min_liters": 60
+    },
+    {
+      "id": "symphysodon-sp",
+      "name": "Terčovec (diskus)",
+      "latin": "Symphysodon sp.",
+      "grp": "ryba",
+      "temp": [
+        28,
+        30
+      ],
+      "ph": [
+        5.5,
+        6
+      ],
+      "gh": [
+        3,
+        5
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": 3,
+      "note": "Zdroj uvádza veľmi úzke rozpätie parametrov. Rozpätia sú z prednášky o rozmnožovaní rýb, ber ich ako orientačné. Minimálny objem je odporúčanie obchodov, zdroje sa líšia.",
+      "source": "Patoka J.: Akvaristika, přednáška č. 6 – Rozmnožování akvarijních ryb, ČZU Praha, 2026 (home.czu.cz/storage/354/82579_Akvaristika-prednaska-06-reprodukce-2026.pdf); veľkosť a minimálny objem akvária: vetsend.co.uk/top-10-aquarium-fish",
+      "size_cm": 15,
+      "min_liters": 250
+    },
+    {
+      "id": "neocaridina-davidi",
+      "name": "Krevetka Neocaridina (cherry)",
+      "latin": "Neocaridina davidi",
+      "grp": "krevetka",
+      "temp": [
+        21,
+        26
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": [
+        3,
+        15
+      ],
+      "kh": [
+        0,
+        12
+      ],
+      "no3_max": 20,
+      "difficulty": null,
+      "note": "Znáša široké rozpätie, rozhoduje stabilita. Bežne udávané ideálne hodnoty sú užšie (GH 6 – 9, KH 2 – 4, pH 7,0 – 7,5).",
+      "source": "2HR Aquarist: Red cherry shrimp care guide (2hraquarist.com/blogs/beginners-planted-tank-101/red-cherry-shrimp-care-guide); dusičnany: tropicflow.com/pages/freshwater-shrimp-water-parameters"
+    },
+    {
+      "id": "caridina-cantonensis",
+      "name": "Krevetka Caridina (crystal red / black)",
+      "latin": "Caridina cantonensis",
+      "grp": "krevetka",
+      "temp": null,
+      "ph": [
+        5.5,
+        7.5
+      ],
+      "gh": [
+        4,
+        8
+      ],
+      "kh": [
+        0,
+        4
+      ],
+      "no3_max": 10,
+      "difficulty": null,
+      "note": "Citlivejšia než Neocaridina; zdroj neuvádza teplotu, preto sa nekontroluje.",
+      "source": "2HR Aquarist: Keeping dwarf shrimp in planted tanks (2hraquarist.com/blogs/freshwater-fish-and-livestock/keeping-dwarf-shrimp-in-planted-tanks); dusičnany: tropicflow.com/pages/freshwater-shrimp-water-parameters"
+    },
+    {
+      "id": "poecilia-sphenops",
+      "name": "Živorodka ostroústa (molly)",
+      "latin": "Poecilia sphenops",
+      "grp": "ryba",
+      "temp": [
+        21,
+        28
+      ],
+      "ph": [
+        7,
+        8.5
+      ],
+      "gh": [
+        15,
+        30
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Potrebuje tvrdú, zásaditú vodu; v mäkkej kyslej vode rýchlo chradne. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 90 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Poecilia sphenops (seriouslyfish.com/species/poecilia-sphenops/), stav 12/2026",
+      "size_cm": 8,
+      "min_liters": 81
+    },
+    {
+      "id": "xiphophorus-maculatus",
+      "name": "Mečovka škvrnitá (platy)",
+      "latin": "Xiphophorus maculatus",
+      "grp": "ryba",
+      "temp": [
+        20,
+        26
+      ],
+      "ph": [
+        7,
+        8.2
+      ],
+      "gh": [
+        10,
+        30
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Vhodná pre začiatočníkov, ak pH ostáva nad neutrálnou hodnotou. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 60 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Xiphophorus maculatus (seriouslyfish.com/species/xiphophorus-maculatus/), stav 12/2026",
+      "size_cm": 5,
+      "min_liters": 54
+    },
+    {
+      "id": "poecilia-wingei",
+      "name": "Živorodka Endlerova (endlerka)",
+      "latin": "Poecilia wingei",
+      "grp": "ryba",
+      "temp": [
+        24,
+        30
+      ],
+      "ph": [
+        7,
+        8.5
+      ],
+      "gh": [
+        15,
+        35
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Nechovať spolu s gupkami – krížia sa. Na samca viac samíc. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 45 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Poecilia wingei (seriouslyfish.com/species/poecilia-wingei/), stav 12/2026",
+      "size_cm": 2.5,
+      "min_liters": 41
+    },
+    {
+      "id": "danio-rerio",
+      "name": "Dánio pruhované (zebrička)",
+      "latin": "Danio rerio",
+      "grp": "ryba",
+      "temp": [
+        18,
+        25
+      ],
+      "ph": [
+        6,
+        8
+      ],
+      "gh": [
+        5,
+        20
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Kŕdľová ryba, chovať aspoň 8 – 10 kusov. Znesie chladnejšiu vodu. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 90 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Danio rerio (seriouslyfish.com/species/danio-rerio/), stav 12/2026",
+      "size_cm": 5,
+      "min_liters": 81
+    },
+    {
+      "id": "tanichthys-albonubes",
+      "name": "Kardinálka čínska",
+      "latin": "Tanichthys albonubes",
+      "grp": "ryba",
+      "temp": [
+        14,
+        22
+      ],
+      "ph": [
+        6,
+        8.5
+      ],
+      "gh": [
+        5,
+        20
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Studenovodná – trvalo teplá voda jej skracuje život. Chovať aspoň 10 kusov. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 60 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Tanichthys albonubes (seriouslyfish.com/species/tanichthys-albonubes/), stav 12/2026",
+      "size_cm": 4,
+      "min_liters": 54
+    },
+    {
+      "id": "puntigrus-tetrazona",
+      "name": "Mrenka sumatranská",
+      "latin": "Puntigrus tetrazona",
+      "grp": "ryba",
+      "temp": [
+        20,
+        26
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": [
+        1,
+        20
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "V malom počte okusuje plutvy iným rybám, chovať aspoň 8 – 10 kusov. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 80 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Puntigrus tetrazona (seriouslyfish.com/species/puntigrus-tetrazona/), stav 12/2026",
+      "size_cm": 6,
+      "min_liters": 72
+    },
+    {
+      "id": "puntius-titteya",
+      "name": "Mrenka čerešňová",
+      "latin": "Puntius titteya",
+      "grp": "ryba",
+      "temp": [
+        20,
+        27
+      ],
+      "ph": [
+        6,
+        8
+      ],
+      "gh": [
+        2,
+        20
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Pokojná kŕdľová ryba (6 – 10 kusov), nenáročná na chémiu vody. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 60 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Puntius titteya (seriouslyfish.com/species/puntius-titteya/), stav 12/2026",
+      "size_cm": 5,
+      "min_liters": 54
+    },
+    {
+      "id": "paracheirodon-axelrodi",
+      "name": "Neónka červená",
+      "latin": "Paracheirodon axelrodi",
+      "grp": "ryba",
+      "temp": [
+        23,
+        29
+      ],
+      "ph": [
+        3.5,
+        7.5
+      ],
+      "gh": [
+        1,
+        12
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Teplejšia a mäkšia voda než pri neónke obyčajnej; skupina aspoň 8 – 10 kusov. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 60 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Paracheirodon axelrodi (seriouslyfish.com/species/paracheirodon-axelrodi/), stav 12/2026",
+      "size_cm": 3.5,
+      "min_liters": 54
+    },
+    {
+      "id": "hyphessobrycon-amandae",
+      "name": "Tetra Amandina (ember)",
+      "latin": "Hyphessobrycon amandae",
+      "grp": "ryba",
+      "temp": [
+        20,
+        28
+      ],
+      "ph": [
+        5,
+        7
+      ],
+      "gh": [
+        1,
+        10
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Drobná kŕdľová tetra, chovať aspoň 8 – 10 kusov, stačí mierny prúd. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 45 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Hyphessobrycon amandae (seriouslyfish.com/species/hyphessobrycon-amandae/), stav 12/2026",
+      "size_cm": 2,
+      "min_liters": 41
+    },
+    {
+      "id": "hemigrammus-bleheri",
+      "name": "Tetra Bleherova (rummy nose)",
+      "latin": "Hemigrammus bleheri",
+      "grp": "ryba",
+      "temp": [
+        23,
+        26
+      ],
+      "ph": [
+        5.5,
+        7
+      ],
+      "gh": [
+        2,
+        15
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Dnes aj Petitella bleheri. Skupina aspoň 10 kusov, akvárium dlhé aspoň 90 cm; v zásaditej vode bledne. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Zdroj neuvádza objem akvária.",
+      "source": "Seriously Fish: Hemigrammus bleheri (seriouslyfish.com/species/hemigrammus-bleheri/), stav 12/2026",
+      "size_cm": 5
+    },
+    {
+      "id": "boraras-brigittae",
+      "name": "Razbora Brigitina (chili)",
+      "latin": "Boraras brigittae",
+      "grp": "ryba",
+      "temp": [
+        20,
+        28
+      ],
+      "ph": [
+        4,
+        7
+      ],
+      "gh": [
+        1,
+        10
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Potrebuje mäkkú kyslú vodu a zabehnuté akvárium; skupina 8 – 10 kusov. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 45 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Boraras brigittae (seriouslyfish.com/species/boraras-brigittae/), stav 12/2026",
+      "size_cm": 2,
+      "min_liters": 41
+    },
+    {
+      "id": "pangio-semicincta",
+      "name": "Sekavec kuhli",
+      "latin": "Pangio semicincta",
+      "grp": "ryba",
+      "temp": [
+        21,
+        26
+      ],
+      "ph": [
+        3.5,
+        7
+      ],
+      "gh": [
+        0,
+        8
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Predáva sa ako „kuhli“ (Pangio kuhlii), ide však zväčša o P. semicincta. Skupina 5 – 6 kusov, jemný piesok, kryt. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 60 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Pangio semicincta (seriouslyfish.com/species/pangio-kuhlii/), stav 12/2026",
+      "size_cm": 10,
+      "min_liters": 54
+    },
+    {
+      "id": "trichogaster-lalius",
+      "name": "Guráma zakrpatená",
+      "latin": "Trichogaster lalius",
+      "grp": "ryba",
+      "temp": [
+        22,
+        27
+      ],
+      "ph": [
+        6,
+        7.5
+      ],
+      "gh": [
+        2,
+        18
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Chovať v páre, nie v skupine; samce môžu prenasledovať samice. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem 56 l uvádza zdroj.",
+      "source": "Seriously Fish: Trichogaster lalius (seriouslyfish.com/species/trichogaster-lalius/), stav 12/2026",
+      "size_cm": 8.8,
+      "min_liters": 56
+    },
+    {
+      "id": "trichopodus-leerii",
+      "name": "Guráma perlová",
+      "latin": "Trichopodus leerii",
+      "grp": "ryba",
+      "temp": [
+        24,
+        30
+      ],
+      "ph": [
+        5.5,
+        8
+      ],
+      "gh": [
+        2,
+        30
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Pokojná a odolná; samce sú medzi sebou teritoriálne, treba úkryty. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 90 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Trichopodus leerii (seriouslyfish.com/species/trichopodus-leerii/), stav 12/2026",
+      "size_cm": 12,
+      "min_liters": 81
+    },
+    {
+      "id": "trichogaster-chuna",
+      "name": "Guráma medová",
+      "latin": "Trichogaster chuna",
+      "grp": "ryba",
+      "temp": [
+        22,
+        27
+      ],
+      "ph": [
+        6,
+        7.5
+      ],
+      "gh": [
+        2,
+        15
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Skupina 4 – 6 kusov, akvárium s krytom (vyskakuje), mierna filtrácia. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 60 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Trichogaster chuna (seriouslyfish.com/species/trichogaster-chuna/), stav 12/2026",
+      "size_cm": 5.5,
+      "min_liters": 54
+    },
+    {
+      "id": "pterophyllum-scalare",
+      "name": "Skalára amazonská",
+      "latin": "Pterophyllum scalare",
+      "grp": "ryba",
+      "temp": [
+        24,
+        30
+      ],
+      "ph": [
+        6,
+        7.4
+      ],
+      "gh": [
+        0,
+        15
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Potrebuje vysoké akvárium (aspoň 50 cm); môže loviť malé tetry. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem 200 l uvádza zdroj.",
+      "source": "Seriously Fish: Pterophyllum scalare (seriouslyfish.com/species/pterophyllum-scalare/), stav 12/2026",
+      "size_cm": 15,
+      "min_liters": 200
+    },
+    {
+      "id": "mikrogeophagus-ramirezi",
+      "name": "Cichlidka Ramirezova",
+      "latin": "Mikrogeophagus ramirezi",
+      "grp": "ryba",
+      "temp": [
+        27,
+        30
+      ],
+      "ph": [
+        4,
+        7
+      ],
+      "gh": [
+        1,
+        10
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Potrebuje teplú, stabilnú a čistú vodu v zabehnutom akváriu. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 60 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Mikrogeophagus ramirezi (seriouslyfish.com/species/mikrogeophagus-ramirezi/), stav 12/2026",
+      "size_cm": 4,
+      "min_liters": 54
+    },
+    {
+      "id": "apistogramma-cacatuoides",
+      "name": "Cichlidka kakadu",
+      "latin": "Apistogramma cacatuoides",
+      "grp": "ryba",
+      "temp": [
+        22,
+        29
+      ],
+      "ph": [
+        5,
+        6
+      ],
+      "gh": [
+        0,
+        15
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Samec do 7,5 cm, samica do 5 cm. Odchované ryby sa hodia do spoločenského akvária. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 60 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Apistogramma cacatuoides (seriouslyfish.com/species/apistogramma-cacatuoides/), stav 12/2026",
+      "size_cm": 7.5,
+      "min_liters": 54
+    },
+    {
+      "id": "corydoras-sterbai",
+      "name": "Pancierniček Sterbov",
+      "latin": "Corydoras sterbai",
+      "grp": "ryba",
+      "temp": [
+        24,
+        28
+      ],
+      "ph": [
+        6,
+        7.6
+      ],
+      "gh": [
+        1,
+        15
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Dnes aj Hoplisoma sterbai. Skupina aspoň 6 kusov, citlivý na špinavé dno. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 45 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Corydoras sterbai (seriouslyfish.com/species/corydoras-sterbai/), stav 12/2026",
+      "size_cm": 6.5,
+      "min_liters": 41
+    },
+    {
+      "id": "corydoras-panda",
+      "name": "Pancierniček panda",
+      "latin": "Corydoras panda",
+      "grp": "ryba",
+      "temp": [
+        22,
+        25
+      ],
+      "ph": [
+        6,
+        7.4
+      ],
+      "gh": [
+        1,
+        12
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Dnes aj Hoplisoma panda. Skupina aspoň 6 kusov; trvalo nad 25 °C žije kratšie. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 45 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Corydoras panda (seriouslyfish.com/species/corydoras-panda/), stav 12/2026",
+      "size_cm": 5,
+      "min_liters": 41
+    },
+    {
+      "id": "corydoras-aeneus",
+      "name": "Pancierniček bronzový",
+      "latin": "Corydoras aeneus",
+      "grp": "ryba",
+      "temp": [
+        21,
+        27
+      ],
+      "ph": [
+        6,
+        8
+      ],
+      "gh": [
+        2,
+        15
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Dnes aj Osteogaster aenea. Pokojný, chovať v skupine aspoň 4 – 6 kusov. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 80 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Corydoras aeneus (seriouslyfish.com/species/corydoras-aeneus/), stav 12/2026",
+      "size_cm": 7.5,
+      "min_liters": 72
+    },
+    {
+      "id": "otocinclus-macrospilus",
+      "name": "Otocinclus (oto)",
+      "latin": "Otocinclus macrospilus",
+      "grp": "ryba",
+      "temp": [
+        21,
+        26
+      ],
+      "ph": [
+        5.5,
+        7.5
+      ],
+      "gh": [
+        1,
+        12
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Často sa predáva ako O. affinis alebo O. vittatus. Skupina aspoň 6 kusov, zabehnuté akvárium s rastlinami. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 45 × 30 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Otocinclus macrospilus (seriouslyfish.com/species/otocinclus-macrospilus/), stav 12/2026",
+      "size_cm": 3.5,
+      "min_liters": 41
+    },
+    {
+      "id": "crossocheilus-langei",
+      "name": "Žrút rias siamský",
+      "latin": "Crossocheilus langei",
+      "grp": "ryba",
+      "temp": [
+        20,
+        26
+      ],
+      "ph": [
+        6,
+        7.5
+      ],
+      "gh": [
+        1,
+        15
+      ],
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Predáva sa ako „siamese algae eater“. Skupina aspoň 6 kusov, čistá okysličená voda s prúdom. Rozpätia sú zo Seriously Fish, ber ich ako orientačné. Veľkosť = štandardná dĺžka tela bez chvosta. Minimálny objem je odvodený z odporúčaného dna akvária 150 × 45 cm pri výške 30 cm.",
+      "source": "Seriously Fish: Crossocheilus langei (seriouslyfish.com/species/crossocheilus-langei/), stav 12/2026",
+      "size_cm": 15,
+      "min_liters": 202
+    },
+    {
+      "id": "caridina-multidentata",
+      "name": "Krevetka Amano",
+      "latin": "Caridina multidentata",
+      "grp": "krevetka",
+      "temp": [
+        18,
+        28
+      ],
+      "ph": [
+        6,
+        8
+      ],
+      "gh": null,
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "note": "Larvy potrebujú brakickú alebo morskú vodu, v sladkovodnom akváriu sa nerozmnoží. Výborne žerie riasy. Tvrdosť zdroj uvádza len slovne (stredne tvrdá až tvrdá), preto sa GH a KH nekontrolujú. Teplota prepočítaná z 65 – 82 °F.",
+      "source": "Aquarium Co-Op: Amano shrimp care guide (aquariumcoop.com/blogs/aquarium/amano-shrimp), stav 12/2026"
+    }
+  ]
 }

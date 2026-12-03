@@ -1,0 +1,588 @@
+{
+  "verzia": 1,
+  "poznamka": "Orientačné hodnoty pre akvarijné rastliny. Teplota (tolerancia), pH a KH sú z Flowgrow (flowgrow.de/db/aquaticplants); svetlo, CO₂ a rast sú z Tropica (tropica.com), kde sa Low/Medium/High a Slow/Medium/Fast prepisujú na 1/2/3. Keď Tropica rastlinu nemá, svetlo je dolná hranica rozsahu z Flowgrow, rast je z Flowgrow a CO₂ sa neuvádza. Údaj, ktorý zdroj neuvádza, sa nekontroluje. Rýchlo rastúce rastliny odoberajú z vody NO₃ a súperia s riasami (Tropica: Egeria densa, tropica.com/products/egeria-densa, a Salvinia minima, tropica.com/products/salvinia-minima), stav 12/2026. Rastliny sa nerátajú do obsádky.",
+  "druhy": [
+    {
+      "id": "anubias-barteri-var-nana",
+      "name": "Anubias nana",
+      "latin": "Anubias barteri var. nana",
+      "grp": "rastlina",
+      "temp": [
+        12,
+        30
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        21
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 1,
+      "placement": "popredie, stred, na kameni/dreve",
+      "height": "5 – 15+ cm",
+      "note": "Sadiť na kameň alebo koreň, oddenok nezasypávať – hnije. Množí sa delením oddenku. Optimálna teplota 22 – 26 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Anubias barteri var. nana (flowgrow.de/db/aquaticplants/anubias-barteri-var-nana); Tropica: Anubias barteri nana (tropica.com/collections/all-products/products/anubias-barteri-nana-101), stav 12/2026"
+    },
+    {
+      "id": "microsorum-pteropus",
+      "name": "Jávska papraď",
+      "latin": "Microsorum pteropus",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        30
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        14
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 1,
+      "placement": "stred, pozadie, na kameni/dreve",
+      "height": "15 – 30+ cm",
+      "note": "Pripevniť na koreň alebo kameň, oddenok nezasypávať – hnije. Optimálna teplota 20 – 28 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Microsorum pteropus (flowgrow.de/db/aquaticplants/microsorum-pteropus); Tropica: Microsorum pteropus (tropica.com/collections/all-products/products/microsorum-pteropus-008), stav 12/2026"
+    },
+    {
+      "id": "taxiphyllum-barbieri",
+      "name": "Jávsky mach",
+      "latin": "Taxiphyllum barbieri",
+      "grp": "rastlina",
+      "temp": [
+        12,
+        34
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        21
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 2,
+      "placement": "na kameni/dreve",
+      "height": "3 – 10+ cm",
+      "note": "Pripevniť na kameň alebo koreň niťou; dobrý úkryt pre ikry a mladé ryby. Optimálna teplota 20 – 30 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Taxiphyllum barbieri (flowgrow.de/db/aquaticplants/taxiphyllum-barbieri); Tropica: Taxiphyllum barbieri 'Bogor Moss' (tropica.com/collections/all-products/products/taxiphyllum-barbieri-bogor-moss-003-tc), stav 12/2026"
+    },
+    {
+      "id": "cryptocoryne-wendtii-tropica",
+      "name": "Kryptokoryna Wendtova 'Tropica'",
+      "latin": "Cryptocoryne wendtii 'Tropica'",
+      "grp": "rastlina",
+      "temp": [
+        15,
+        30
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        1,
+        18
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 2,
+      "placement": "popredie, stred",
+      "height": "10 – 20+ cm",
+      "note": "Flowgrow ju radí medzi nenáročné, množí sa výbežkami a delením. Optimálna teplota 22 – 26 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Cryptocoryne wendtii 'Tropica' (flowgrow.de/db/aquaticplants/cryptocoryne-wendtii-tropica); Tropica: Cryptocoryne wendtii 'Tropica' (tropica.com/collections/all-products/products/cryptocoryne-wendtii-tropica-109e), stav 12/2026"
+    },
+    {
+      "id": "vallisneria-spiralis",
+      "name": "Valisnéria špirálovitá",
+      "latin": "Vallisneria spiralis",
+      "grp": "rastlina",
+      "temp": [
+        5,
+        30
+      ],
+      "ph": [
+        6,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        2,
+        21
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 2,
+      "co2": null,
+      "growth": 3,
+      "placement": "pozadie",
+      "height": null,
+      "note": "Do pozadia, množí sa výbežkami; Flowgrow ju radí medzi veľmi nenáročné. Optimálna teplota 20 – 28 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Vallisneria spiralis (flowgrow.de/db/aquaticplants/vallisneria-spiralis), stav 12/2026"
+    },
+    {
+      "id": "echinodorus-grisebachii-bleherae",
+      "name": "Echinodorus Bleherae",
+      "latin": "Echinodorus grisebachii 'Bleherae'",
+      "grp": "rastlina",
+      "temp": [
+        18,
+        30
+      ],
+      "ph": null,
+      "gh": null,
+      "kh": null,
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 3,
+      "placement": "pozadie",
+      "height": "20 – 30+ cm",
+      "note": "Solitérna rastlina do väčšieho akvária; treba ju strihať, aby nezatienila rastliny pod sebou. Optimálna teplota 22 – 26 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Echinodorus grisebachii 'Bleherae' (flowgrow.de/db/aquaticplants/echinodorus-grisebachii-bleherae); Tropica: Echinodorus grisebachii 'Bleherae' (tropica.com/collections/all-products/products/echinodorus-grisebachii-bleherae-071), stav 12/2026"
+    },
+    {
+      "id": "ceratophyllum-demersum",
+      "name": "Rožkatec ponorený",
+      "latin": "Ceratophyllum demersum",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        30
+      ],
+      "ph": [
+        6,
+        9
+      ],
+      "gh": null,
+      "kh": [
+        5,
+        24
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 3,
+      "placement": "stred, pozadie, plávajúca",
+      "height": "5 – 30+ cm",
+      "note": "Nemá pravé korene, dá sa zasadiť do dna alebo nechať voľne plávať. Optimálna teplota 10 – 30 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Ceratophyllum demersum (flowgrow.de/db/aquaticplants/ceratophyllum-demersum); Tropica: Ceratophyllum demersum (tropica.com/collections/all-products/products/ceratophyllum-demersum), stav 12/2026"
+    },
+    {
+      "id": "egeria-densa",
+      "name": "Vodomor hustolistý",
+      "latin": "Egeria densa",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        30
+      ],
+      "ph": [
+        5,
+        9
+      ],
+      "gh": null,
+      "kh": [
+        2,
+        20
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 3,
+      "placement": "pozadie",
+      "height": "20 – 30+ cm",
+      "note": "Vhodná pre začiatočníkov; rýchly rast pomáha vyvážiť akvárium od začiatku. Optimálna teplota 20 – 24 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Egeria densa (flowgrow.de/db/aquaticplants/egeria-densa); Tropica: Egeria densa (tropica.com/collections/all-products/products/egeria-densa), stav 12/2026"
+    },
+    {
+      "id": "limnophila-sessiliflora",
+      "name": "Limnofila sediaca",
+      "latin": "Limnophila sessiliflora",
+      "grp": "rastlina",
+      "temp": [
+        15,
+        28
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        2,
+        21
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 3,
+      "placement": "pozadie",
+      "height": "15 – 30+ cm",
+      "note": "Pri slabom svetle vyťahuje stonky; pomôže prihnojenie CO₂. Najlepšie vyzerá v skupine. Optimálna teplota 20 – 26 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Limnophila sessiliflora (flowgrow.de/db/aquaticplants/limnophila-sessiliflora); Tropica: Limnophila sessiliflora (tropica.com/collections/all-products/products/limnophila-sessiliflora-047), stav 12/2026"
+    },
+    {
+      "id": "hygrophila-polysperma",
+      "name": "Hygrofila mnohosemenná",
+      "latin": "Hygrophila polysperma",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        35
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        2,
+        21
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 3,
+      "placement": "pozadie",
+      "height": "20 – 30+ cm",
+      "note": "Rastie veľmi rýchlo, vrcholy treba pravidelne zakracovať, aby nezatienila iné rastliny. Optimálna teplota 22 – 28 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Hygrophila polysperma (flowgrow.de/db/aquaticplants/hygrophila-polysperma); Tropica: Hygrophila polysperma (tropica.com/collections/all-products/products/hygrophila-polysperma-050), stav 12/2026"
+    },
+    {
+      "id": "ludwigia-repens",
+      "name": "Ludwigia plazivá",
+      "latin": "Ludwigia repens",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        28
+      ],
+      "ph": [
+        5,
+        7.5
+      ],
+      "gh": null,
+      "kh": [
+        2,
+        15
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 2,
+      "co2": null,
+      "growth": 3,
+      "placement": "stred, pozadie",
+      "height": null,
+      "note": "Množí sa odrezkami; Flowgrow ju radí medzi nenáročné. Optimálna teplota 22 – 26 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Ludwigia repens (flowgrow.de/db/aquaticplants/ludwigia-repens), stav 12/2026"
+    },
+    {
+      "id": "rotala-rotundifolia",
+      "name": "Rotala okrúhlolistá",
+      "latin": "Rotala rotundifolia",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        32
+      ],
+      "ph": [
+        4.5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        21
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 2,
+      "placement": "stred, pozadie",
+      "height": "15 – 30+ cm",
+      "note": "Na červené sfarbenie listov potrebuje dobré svetlo; treba ju často strihať, aby spodné listy dostali svetlo. Optimálna teplota 22 – 28 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Rotala rotundifolia (flowgrow.de/db/aquaticplants/rotala-rotundifolia); Tropica: Rotala rotundifolia (tropica.com/collections/all-products/products/rotala-rotundifolia-033), stav 12/2026"
+    },
+    {
+      "id": "bacopa-caroliniana",
+      "name": "Bacopa karolínska",
+      "latin": "Bacopa caroliniana",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        29
+      ],
+      "ph": [
+        5,
+        7.5
+      ],
+      "gh": null,
+      "kh": [
+        2,
+        18
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 1,
+      "placement": "stred, pozadie",
+      "height": "20 – 30+ cm",
+      "note": "Rastie pomaly, takže nepotrebuje veľa starostlivosti. Množí sa odrezkami. Optimálna teplota 20 – 25 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Bacopa caroliniana (flowgrow.de/db/aquaticplants/bacopa-caroliniana); Tropica: Bacopa caroliniana (tropica.com/collections/all-products/products/bacopa-caroliniana-043), stav 12/2026"
+    },
+    {
+      "id": "cabomba-caroliniana",
+      "name": "Kabomba karolínska",
+      "latin": "Cabomba caroliniana",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        27
+      ],
+      "ph": [
+        5,
+        7
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        14
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 2,
+      "co2": null,
+      "growth": 3,
+      "placement": "stred, pozadie",
+      "height": null,
+      "note": "Flowgrow ju radí medzi stredne náročné, rastie veľmi rýchlo; množí sa odrezkami. Optimálna teplota 20 – 25 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Cabomba caroliniana (flowgrow.de/db/aquaticplants/cabomba-caroliniana-var-caroliniana), stav 12/2026"
+    },
+    {
+      "id": "salvinia-minima",
+      "name": "Salvínia drobná",
+      "latin": "Salvinia minima",
+      "grp": "rastlina",
+      "temp": [
+        18,
+        32
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        21
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 3,
+      "placement": "plávajúca",
+      "height": "3 – 5+ cm",
+      "note": "Tieni rastliny pod hladinou, preto ju prebierať; využíva živiny z vody a tienením pomáha proti riasam. Optimálna teplota 24 – 28 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Salvinia minima (flowgrow.de/db/aquaticplants/salvinia-minima); Tropica: Salvinia minima (tropica.com/collections/all-products/products/salvinia-minima), stav 12/2026"
+    },
+    {
+      "id": "limnobium-laevigatum",
+      "name": "Limnobium",
+      "latin": "Limnobium laevigatum",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        35
+      ],
+      "ph": [
+        5,
+        8
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        14
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 2,
+      "placement": "plávajúca",
+      "height": "3 – 5+ cm",
+      "note": "Korene chránia plaché ryby pri hladine; keď listy zakrývajú hladinu, časť odobrať, aby sa k rastlinám dole dostalo svetlo. Optimálna teplota 20 – 27 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Limnobium laevigatum (flowgrow.de/db/aquaticplants/limnobium-laevigatum); Tropica: Limnobium laevigatum (tropica.com/collections/all-products/products/limnobium-laevigatum), stav 12/2026"
+    },
+    {
+      "id": "aegagropila-linnaei",
+      "name": "Marimo",
+      "latin": "Aegagropila linnaei",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        28
+      ],
+      "ph": [
+        6,
+        8.5
+      ],
+      "gh": null,
+      "kh": [
+        2,
+        18
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 1,
+      "placement": "popredie, stred",
+      "height": "guľa 3 – 10+ cm",
+      "note": "Nie je to pravá rastlina, ale guľa riasy. V akváriu ju treba občas otáčať, aby si držala tvar. Optimálna teplota 15 – 24 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Aegagropila linnaei (flowgrow.de/db/aquaticplants/aegagropila-linnaei); Tropica: Aegagropila linnaei (tropica.com/collections/all-products/products/aegagropila-linnaei-000d-mp), stav 12/2026"
+    },
+    {
+      "id": "eleocharis-acicularis",
+      "name": "Bahnička ihlovitá",
+      "latin": "Eleocharis acicularis",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        27
+      ],
+      "ph": [
+        5,
+        7.5
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        14
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 1,
+      "co2": 1,
+      "growth": 2,
+      "placement": "popredie, stred",
+      "height": "10 – 15+ cm",
+      "note": "Vytvára trávnik vysoký 6 – 15 cm; potrebuje otvorený priestor bez tieňa. Príliš vysoký trávnik sa dá zostrihnúť. Optimálna teplota 20 – 25 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Eleocharis acicularis (flowgrow.de/db/aquaticplants/eleocharis-acicularis); Tropica: Eleocharis acicularis (tropica.com/collections/all-products/products/eleocharis-acicularis), stav 12/2026"
+    },
+    {
+      "id": "hemianthus-callitrichoides-cuba",
+      "name": "Hemianthus 'Cuba'",
+      "latin": "Hemianthus callitrichoides 'Cuba'",
+      "grp": "rastlina",
+      "temp": [
+        18,
+        28
+      ],
+      "ph": [
+        5,
+        7
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        18
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 3,
+      "co2": null,
+      "growth": 2,
+      "placement": "popredie",
+      "height": null,
+      "note": "Flowgrow ju radí medzi náročné; vyžaduje silné svetlo. Optimálna teplota 24 – 26 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Hemianthus callitrichoides 'Cuba' (flowgrow.de/db/aquaticplants/hemianthus-callitrichoides-cuba), stav 12/2026"
+    },
+    {
+      "id": "alternanthera-reineckii-rosanervig",
+      "name": "Alternanthera Reineckova 'Rosanervig'",
+      "latin": "Alternanthera reineckii 'Rosanervig'",
+      "grp": "rastlina",
+      "temp": [
+        4,
+        30
+      ],
+      "ph": [
+        5,
+        7
+      ],
+      "gh": null,
+      "kh": [
+        0,
+        14
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 2,
+      "co2": 2,
+      "growth": 2,
+      "placement": "popredie, stred",
+      "height": "5 – 20+ cm",
+      "note": "Flowgrow ju radí medzi stredne náročné; množí sa odrezkami. Optimálna teplota 17 – 25 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Alternanthera reineckii 'Rosanervig' (flowgrow.de/db/aquaticplants/alternanthera-reineckii-rosanervig); Tropica: Alternanthera reineckii 'Rosanervig' (tropica.com/collections/all-products/products/alternanthera-reineckii-rosanervig-023d), stav 12/2026"
+    },
+    {
+      "id": "pogostemon-stellatus",
+      "name": "Pogostemon hviezdicovitý",
+      "latin": "Pogostemon stellatus",
+      "grp": "rastlina",
+      "temp": [
+        15,
+        32
+      ],
+      "ph": [
+        5,
+        7
+      ],
+      "gh": null,
+      "kh": [
+        1,
+        18
+      ],
+      "no3_max": null,
+      "difficulty": null,
+      "light": 3,
+      "co2": 3,
+      "growth": 2,
+      "placement": "stred, pozadie",
+      "height": "15 – 30+ cm",
+      "note": "Náročná: potrebuje intenzívne svetlo a prihnojenie CO₂; aj v dobrých podmienkach môže rast náhle ustať. Optimálna teplota 24 – 28 °C. Teplota je tolerancia podľa Flowgrow.",
+      "source": "Flowgrow: Pogostemon stellatus (flowgrow.de/db/aquaticplants/pogostemon-stellatus); Tropica: Pogostemon stellatus (tropica.com/collections/all-products/products/pogostemon-stellatus), stav 12/2026"
+    }
+  ]
+}
